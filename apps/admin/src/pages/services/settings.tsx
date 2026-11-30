@@ -229,6 +229,18 @@ export default function ServiceSettings() {
   const listedProjections = defaultCoordinates.filter((code) =>
     serviceProjections.includes(code),
   );
+  // Ours that the service lists; all ours while it hasn't said or lists none
+  // of them. The saved one and the one picked stay choosable; the notice
+  // below tells when the service doesn't list them.
+  const shownProjections =
+    listedProjections.length > 0 ? listedProjections : defaultCoordinates;
+  const projectionChoices = [
+    ...new Set(
+      [...shownProjections, service?.projection?.code, projectionCode].filter(
+        (code): code is string => Boolean(code),
+      ),
+    ),
+  ];
   // A WMS draws in the systems it lists. A WFS may deliver in others too:
   // some servers reproject on request, others refuse.
   const listIsBinding = capabilitiesType !== SERVICE_TYPE.WFS;
@@ -890,7 +902,7 @@ export default function ServiceSettings() {
                             {...field}
                             value={(field.value as string) ?? ""}
                           >
-                            {defaultCoordinates.map((value) => {
+                            {projectionChoices.map((value) => {
                               const opt = epsgProjectionsMap?.find(
                                 (p) => p.value === value,
                               );

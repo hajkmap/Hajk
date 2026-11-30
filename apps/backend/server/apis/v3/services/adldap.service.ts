@@ -590,21 +590,10 @@ ABORTING STARTUP.
           "Cannot lookup membership if group isn't specified"
         );
 
-      // If we haven't cached the requested user's groups yet…
-      if (!this._groupsPerUser.has(sAMAccountName)) {
-        this.logger.debug(
-          "[isUserMemberOf] Can't find %o in groups-per-users store. Will need to populate.",
-          sAMAccountName
-        );
-        // …let's cache them.
-        await this.getGroupMembershipForUser(sAMAccountName);
-      }
-
-      // Now everything should be in store, see if user is member
-      // of the specified group. Note that the store contains Promises,
-      // so we must use await to extract the resolved values.
-      const usersGroups = await this._groupsPerUser.get(sAMAccountName);
-      return usersGroups.includes(groupCN);
+      // The user's groups, from the store or else from AD (and then kept).
+      // Its own answer is used, as a flush may empty the store meanwhile.
+      const usersGroups = await this.getGroupMembershipForUser(sAMAccountName);
+      return this.hasGroup(usersGroups, groupCN);
     } catch (error) {
       this.logger.error(error.message);
       // If an error was thrown above (e.g because user wasn't found

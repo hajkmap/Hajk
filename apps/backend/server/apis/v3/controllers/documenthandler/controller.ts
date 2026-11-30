@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import DocumentService from "../../services/document.service.ts";
 import HttpStatusCodes from "../../../../common/http-status-codes.ts";
+import { requireClientDocumentHandler } from "../../utils/build-client-map-config.ts";
+import { adUserOf } from "../../utils/user-name.ts";
 
 class DocumentHandlerController {
   // ─── By id ─────────────────────────────────────────────────────────────────
@@ -122,6 +124,7 @@ class DocumentHandlerController {
 
   async loadDocumentInFolder(req: Request, res: Response) {
     const toolId = parseInt(req.params.toolId, 10);
+    await requireClientDocumentHandler(toolId, adUserOf(res));
     const document = await DocumentService.loadDocumentForClient(
       toolId,
       req.params.folder,
@@ -132,6 +135,7 @@ class DocumentHandlerController {
 
   async loadDocumentRoot(req: Request, res: Response) {
     const toolId = parseInt(req.params.toolId, 10);
+    await requireClientDocumentHandler(toolId, adUserOf(res));
     const document = await DocumentService.loadDocumentForClient(
       toolId,
       null,

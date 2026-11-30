@@ -2,6 +2,9 @@ import AdBaseService from "./base/adbase.service.ts";
 import log4js from "log4js";
 
 class AdGroupHeaderService extends AdBaseService {
+  /** The groups and e-mail each user's latest request came with. */
+  declare users: Record<string, { groups: string[]; email: string }>;
+
   constructor() {
     super();
     this.logger2 = log4js.getLogger("service.auth.v3.adgroupheader");
@@ -147,9 +150,15 @@ class AdGroupHeaderService extends AdBaseService {
   async isUserMemberOf(userName, group) {
     if (this.userExists(userName)) {
       const groups = this.getUserGroups(userName) || [];
-      return groups.includes(group);
+      return this.hasGroup(groups, group);
     }
     return false;
+  }
+
+  // The groups come with each request and replace what was kept, so there
+  // is no cache to flush. Clearing the store would fail requests under way.
+  async flushStores() {
+    return "All local caches successfully flushed.";
   }
 }
 

@@ -31,6 +31,26 @@ paths:
                     type: boolean
                 required:
                   - lookupActive
+  /active-directory/flush:
+    post:
+      tags:
+        - Admin only
+      summary: Forget the users and groups kept from AD
+      description: The backend keeps each user's AD groups once read. This makes it read them from AD again, e.g. after a membership changed. Allowed for the groups in RESTRICT_ADMIN_ACCESS_TO_AD_GROUPS.
+      responses:
+        200:
+          description: Whether anything was flushed; false while the backend doesn't look users up in AD
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  flushed:
+                    type: boolean
+                required:
+                  - flushed
+        403:
+          description: The user is in none of the admin groups
   /healthz:
     get:
       tags:

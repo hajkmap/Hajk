@@ -57,8 +57,17 @@ class AdBaseService {
     throw new Error(ErrorNotImplemented.replace("{name}", "init"));
   }
 
+  /**
+   * Whether `groups` names `group`. AD and Entra ID compare names regardless
+   * of case; spaces around a name, e.g. after a comma in .env, don't count.
+   */
+  hasGroup(groups: unknown[], group: string): boolean {
+    const wanted = group.trim().toLowerCase();
+    return groups.some((name) => String(name).trim().toLowerCase() === wanted);
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async isUserMemberOf(sAMAccountName: string, groupCN: string) {
+  async isUserMemberOf(user: string, group: string): Promise<boolean> {
     throw new Error(ErrorNotImplemented.replace("{name}", "isUserMemberOf"));
   }
 
@@ -76,7 +85,7 @@ class AdBaseService {
     return null;
   }
 
-  async flushStores() {
+  async flushStores(): Promise<unknown> {
     this.logger.warn(ErrorNotImplemented.replace("{name}", "flushStores"));
     return null;
   }
@@ -97,7 +106,7 @@ class AdBaseService {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async getGroupMembershipForUser(sAMAccountName: string) {
+  async getGroupMembershipForUser(sAMAccountName: string): Promise<string[]> {
     this.logger.warn(
       ErrorNotImplemented.replace("{name}", "findCommonADGroupsForUsers")
     );

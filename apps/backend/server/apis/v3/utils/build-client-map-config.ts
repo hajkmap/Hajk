@@ -8,6 +8,7 @@ import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
 import { isVisibleToUser } from "./group-visibility.ts";
 import {
   isLayerAvailable,
+  onlyAvailable,
   onlyAvailableLayers,
   requireAvailableMap,
 } from "./availability.ts";
@@ -276,6 +277,51 @@ export async function resolveClientDocumentHandler(
   }
 
   return { toolInstanceId: entry.tool.id, options };
+}
+
+/**
+ * Throws a 404 HajkError unless `toolInstanceId` is a documenthandler tool,
+ * not deleted, that `adUser` may use by its visibleForGroups, active on at
+ * least one map `adUser` gets. Guards the tool's own document routes as
+ * resolveClientDocumentHandler guards the map's.
+ */
+export async function requireClientDocumentHandler(
+  toolInstanceId: number,
+  adUser: string | undefined
+): Promise<void> {
+  const tool = Number.isInteger(toolInstanceId)
+    ? await prisma.toolInstance.findFirst({
+        where: { id: toolInstanceId, type: "documenthandler", deletedAt: null },
+        select: { visibleForGroups: true },
+      })
+    : null;
+  const notFound = new HajkError(
+    HttpStatusCodes.NOT_FOUND,
+    `No documenthandler tool '${toolInstanceId}'.`,
+    HajkStatusCodes.UNKNOWN_DOCUMENT_HANDLER
+  );
+  if (
+    tool === null ||
+    !(await isVisibleToUser(
+      tool.visibleForGroups,
+      adUser,
+      "tool documenthandler"
+    ))
+  ) {
+    throw notFound;
+  }
+  const placements = await prisma.toolsOnMaps.findMany({
+    where: { toolId: toolInstanceId, active: true, map: { deletedAt: null } },
+    select: {
+      map: { select: { name: true, options: true, visibleForGroups: true } },
+    },
+  });
+  const maps = await onlyAvailable(
+    placements.map((placement) => placement.map),
+    adUser,
+    (map) => `map ${map.name}`
+  );
+  if (maps.length === 0) throw notFound;
 }
 
 export async function buildClientProjectionsForMap(mapName: string) {

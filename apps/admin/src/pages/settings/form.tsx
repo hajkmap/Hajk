@@ -12,6 +12,7 @@ import FormAccordion from "../../components/form-components/form-accordion";
 import FormFieldGrid, {
   FormFieldRow,
 } from "../../components/form-components/form-field-grid";
+import ActiveDirectorySettings from "./active-directory-settings";
 
 interface SettingsFormValues extends FieldValues {
   availableCoordinateSystem: string;
@@ -102,7 +103,9 @@ export default function SettingsForm() {
       <FormAccordion title={t("settings.layer.title")} />
       <FormAccordion title={t("settings.map.title")} />
       <FormAccordion title={t("settings.tools.title")} />
-      <FormAccordion title={t("settings.authorization.title")} />
+      <FormAccordion title={t("settings.authorization.title")}>
+        <ActiveDirectorySettings />
+      </FormAccordion>
     </FormContainer>
   );
 }

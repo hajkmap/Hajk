@@ -2,3 +2,8 @@
 export interface ActiveDirectoryStatus {
   lookupActive: boolean;
 }
+
+/** Whether the cache was flushed; false while the lookup is off. */
+export interface ActiveDirectoryFlush {
+  flushed: boolean;
+}
