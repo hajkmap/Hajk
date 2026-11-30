@@ -12,7 +12,7 @@ import DrawModel from "../../models/DrawModel";
 import LocalStorageHelper from "../../utils/LocalStorageHelper";
 import useCookieStatus from "../../hooks/useCookieStatus";
 import { Circle, Fill, RegularShape, Stroke, Style } from "ol/style";
-import HelpIcon from "@mui/icons-material/Help";
+import HelpIcon from "@mui/icons-material/HelpOutlineOutlined";
 import AngleSnapping from "./AngleSnapping";
 import Segment from "./Segment";
 

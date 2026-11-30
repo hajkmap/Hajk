@@ -15,14 +15,29 @@ const ActivityMenu = (props) => {
     <Grid
       container
       sx={{
+        height: "100%",
         justifyContent:
           props.pluginPosition === "right" ? "flex-end" : "flex-start",
       }}
     >
-      <Paper elevation={4}>
-        {activities.map((activity, index) => {
+      {/* Flat and transparent, with a thin line towards the content. */}
+      <Paper
+        elevation={0}
+        square
+        sx={{
+          height: "100%",
+          backgroundColor: "transparent",
+          borderColor: "divider",
+          borderStyle: "solid",
+          borderWidth: 0,
+          ...(props.pluginPosition === "right"
+            ? { borderLeftWidth: 1 }
+            : { borderRightWidth: 1 }),
+        }}
+      >
+        {activities.map((activity) => {
           return (
-            <div key={index} style={{ padding: 8 }}>
+            <div key={activity.id} style={{ padding: 8, paddingTop: 0 }}>
               <HajkToolTip title={activity.tooltip}>
                 <ToggleButton
                   sx={{ color: "text.primary" }}

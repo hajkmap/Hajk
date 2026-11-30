@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Backend: Bumped `altcha-lib`.
 - Client: Bumped Vite from 7 to 8 (Rolldown/Oxc), `motion`, `@nieuwlandgeo/sldreader` from 0.7 to 2.2 and `@libpdf/core`. `vite.config.ts` updated for Vite 8.
+- Client: The help texts in Sketch have moved to a (?) button in the window header, which shows the current activity's help in a popover. This frees up room at the top of each view. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
+- Client: Custom window header buttons (`customPanelHeaderButtons`, e.g. Sketch's help and Measurer's header button) are now also shown in the mobile bottom sheet. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
+- Client: Sketch's draw types and line types (solid, dotted, dashed) are now toolbars of icon buttons instead of dropdowns, with tooltips. The circle icon (also in Measurer) now has a centre dot. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
 
 ## [4.4.0-rc.1] - 2026-11-16
 

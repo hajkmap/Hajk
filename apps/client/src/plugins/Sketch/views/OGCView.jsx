@@ -7,12 +7,9 @@ import {
   MenuItem,
   Button,
 } from "@mui/material";
-import Information from "../components/Information";
 import TableChartIcon from "@mui/icons-material/TableChart";
 
 const OGCView = ({
-  id,
-  model,
   ogcSource,
   handleOgcSourceChange,
   handleFocus,
@@ -22,8 +19,6 @@ const OGCView = ({
   serviceList = [],
   globalObserver,
 }) => {
-  const activity = model?.getActivityFromId?.(id);
-
   const onFocus = React.useCallback(
     () => handleFocus && handleFocus(focusKey, false),
     [handleFocus, focusKey]
@@ -54,9 +49,6 @@ const OGCView = ({
 
   return (
     <Grid container spacing={2} sx={{ mt: 1 }}>
-      <Grid size={12}>
-        {activity?.information && <Information text={activity.information} />}
-      </Grid>
       <Grid size={12}>
         <FormControl size="small" variant="outlined" fullWidth>
           <InputLabel id="ogc-source-label">{labelText}</InputLabel>

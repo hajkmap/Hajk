@@ -360,7 +360,6 @@ const SavedSketchList = ({ model, savedSketches, setSavedSketches }) => {
 const SaveView = ({
   globalObserver,
   model,
-  id,
   functionalCookiesOk,
   uiDisabled = false,
 }) => {
@@ -372,8 +371,6 @@ const SaveView = ({
   const [savedSketches, setSavedSketches] = React.useState(
     model.getSketchesFromStorage()
   );
-  // We have to get some information about the current activity (view)
-  const activity = model.getActivityFromId(id);
   // Let's make sure we're allowing for functional cookies, and if we aren't
   // we'll render a view telling the user that the save-view does not work
   // until they've changed their settings.
@@ -385,9 +382,6 @@ const SaveView = ({
       spacing={2}
       sx={uiDisabled ? { opacity: 0.38, pointerEvents: "none" } : undefined}
     >
-      <Grid size={12}>
-        <Information text={activity.information} />
-      </Grid>
       <Grid size={12}>
         <SketchSaver
           model={model}

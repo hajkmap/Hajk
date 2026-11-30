@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import Observer from "react-event-observer";
 import EditIcon from "@mui/icons-material/Edit";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 
 // Bus
 import { editBus } from "../../buses/editBus";
@@ -12,6 +13,7 @@ import LocalStorageHelper from "../../utils/LocalStorageHelper";
 // Views
 import BaseWindowPlugin from "../BaseWindowPlugin";
 import SketchView from "./views/SketchView";
+import HelpPopover from "./components/HelpPopover";
 
 // Models
 import SketchModel from "./models/SketchModel";
@@ -598,6 +600,21 @@ const Sketch = (props) => {
     setToggleBufferBtn({ ...toggleBufferBtn, toggle: true });
   };
 
+  // The (?) button in the window header opens the current activity's help
+  // text in a popover, so the help doesn't take up room in the views.
+  const [helpAnchorEl, setHelpAnchorEl] = React.useState(null);
+  const customPanelHeaderButtons = useMemo(
+    () => [
+      {
+        icon: <HelpOutlineIcon />,
+        description: "Visa hjälptext",
+        onClickCallback: (e) => setHelpAnchorEl(e.currentTarget),
+      },
+    ],
+    []
+  );
+  const helpText = sketchModel.getActivityFromId(activityId)?.information;
+
   // The OGC activity (saving to an editable layer) gets its list of services
   // from AttributeEditor, so it's only shown when AttributeEditor is loaded
   // in the map with at least one service. The backend has already removed
@@ -611,62 +628,70 @@ const Sketch = (props) => {
   // We're rendering the view in a BaseWindowPlugin, since this is a
   // "standard" plugin.
   return (
-    <BaseWindowPlugin
-      {...props}
-      type="Sketch"
-      custom={{
-        icon: <EditIcon />,
-        title: pluginSettings.title,
-        color: pluginSettings.color,
-        description: "Skapa dina helt egna geometrier!",
-        height: "dynamic",
-        width: 350,
-        onWindowHide: onWindowHide,
-        onWindowShow: onWindowShow,
-        persistent: true,
-      }}
-    >
-      <SketchView
-        model={sketchModel}
-        drawModel={drawModel}
-        kmlModel={kmlModel}
-        gpxModel={gpxModel}
-        geoJsonModel={geoJsonModel}
-        options={props.options}
-        localObserver={localObserver}
-        globalObserver={props.app.globalObserver}
-        activeDrawType={activeDrawType}
-        activityId={activityId}
-        setActivityId={setActivityId}
-        showOgcActivity={showOgcActivity}
-        setActiveDrawType={setActiveDrawType}
-        modifyEnabled={modifyEnabled}
-        setModifyEnabled={setModifyEnabled}
-        translateEnabled={translateEnabled}
-        setTranslateEnabled={setTranslateEnabled}
-        editFeature={editFeature}
-        moveFeatures={moveFeatures}
-        measurementSettings={measurementSettings}
-        setMeasurementSettings={setMeasurementSettings}
-        showKinkMarkers={showKinkMarkers}
-        setShowKinkMarkers={setShowKinkMarkers}
-        pluginShown={pluginShown}
-        toggleBufferBtn={toggleBufferBtn}
-        setToggleBufferBtn={setToggleBufferBtn}
-        setPluginSettings={setPluginSettings}
-        map={props.map}
-        allowedGeometryTypes={allowedGeometryTypes}
-        allowMultiGeom={allowMultiGeom}
-        fixedLengthEnabled={fixedLengthEnabled}
-        setFixedLengthEnabled={setFixedLengthEnabled}
-        fixedLength={fixedLength}
-        setFixedLength={setFixedLength}
-        fixedAngle={fixedAngle}
-        setFixedAngle={setFixedAngle}
-        multiDrawEnabled={multiDrawEnabled}
-        setMultiDrawEnabled={setMultiDrawEnabled}
+    <>
+      <BaseWindowPlugin
+        {...props}
+        type="Sketch"
+        custom={{
+          icon: <EditIcon />,
+          title: pluginSettings.title,
+          color: pluginSettings.color,
+          description: "Skapa dina helt egna geometrier!",
+          height: "dynamic",
+          width: 350,
+          onWindowHide: onWindowHide,
+          onWindowShow: onWindowShow,
+          persistent: true,
+          customPanelHeaderButtons: customPanelHeaderButtons,
+        }}
+      >
+        <SketchView
+          model={sketchModel}
+          drawModel={drawModel}
+          kmlModel={kmlModel}
+          gpxModel={gpxModel}
+          geoJsonModel={geoJsonModel}
+          options={props.options}
+          localObserver={localObserver}
+          globalObserver={props.app.globalObserver}
+          activeDrawType={activeDrawType}
+          activityId={activityId}
+          setActivityId={setActivityId}
+          showOgcActivity={showOgcActivity}
+          setActiveDrawType={setActiveDrawType}
+          modifyEnabled={modifyEnabled}
+          setModifyEnabled={setModifyEnabled}
+          translateEnabled={translateEnabled}
+          setTranslateEnabled={setTranslateEnabled}
+          editFeature={editFeature}
+          moveFeatures={moveFeatures}
+          measurementSettings={measurementSettings}
+          setMeasurementSettings={setMeasurementSettings}
+          showKinkMarkers={showKinkMarkers}
+          setShowKinkMarkers={setShowKinkMarkers}
+          pluginShown={pluginShown}
+          toggleBufferBtn={toggleBufferBtn}
+          setToggleBufferBtn={setToggleBufferBtn}
+          setPluginSettings={setPluginSettings}
+          map={props.map}
+          allowedGeometryTypes={allowedGeometryTypes}
+          allowMultiGeom={allowMultiGeom}
+          fixedLengthEnabled={fixedLengthEnabled}
+          setFixedLengthEnabled={setFixedLengthEnabled}
+          fixedLength={fixedLength}
+          setFixedLength={setFixedLength}
+          fixedAngle={fixedAngle}
+          setFixedAngle={setFixedAngle}
+          multiDrawEnabled={multiDrawEnabled}
+          setMultiDrawEnabled={setMultiDrawEnabled}
+        />
+      </BaseWindowPlugin>
+      <HelpPopover
+        anchorEl={helpAnchorEl}
+        onClose={() => setHelpAnchorEl(null)}
+        text={helpText}
       />
-    </BaseWindowPlugin>
+    </>
   );
 };
 
