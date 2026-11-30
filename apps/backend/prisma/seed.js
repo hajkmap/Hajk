@@ -443,6 +443,30 @@ async function readMapConfigAndPopulateMap(file) {
   console.log(`END MAP CONFIG "${file}"\n\n`);
 }
 
+function wmtsOptionsFromLegacyLayer(layer) {
+  const wmts = {
+    layer: layer.layer,
+    url: layer.url,
+    matrixSet: layer.matrixSet,
+    style: layer.style,
+    requestEncoding: layer.requestEncoding,
+    imageFormat: layer.imageFormat,
+    dimensions: layer.dimensions,
+    origins: layer.origins ?? layer.origin,
+    resolutions: layer.resolutions,
+    matrixIds: layer.matrixIds,
+    sizes: layer.sizes,
+    tileSize: layer.tileSize,
+    highDpiVariants: layer.highDpiVariants,
+    crossOrigin: layer.crossOrigin,
+    rotateMap: layer.rotateMap,
+  };
+  const defined = Object.fromEntries(
+    Object.entries(wmts).filter(([, value]) => value !== undefined && value !== null)
+  );
+  return Object.keys(defined).length > 0 ? defined : undefined;
+}
+
 const extractServiceTypeFromKey = (key) => {
   switch (key) {
     case "wmtslayers":
@@ -612,9 +636,12 @@ async function readAndPopulateLayers() {
           });
           jsonToEditingLayerId.set(layer.id, createdLayer.id);
         } else {
+          const legacyWmts =
+            type === "WMTS" ? wmtsOptionsFromLegacyLayer(layer) : undefined;
           const options = {
             useCustomDpiList: layer.useCustomDpiList,
             customDpiList: layer.customDpiList,
+            ...(legacyWmts ? { wmts: legacyWmts } : {}),
           };
 
           const createdLayer = await prisma.displayLayer.create({

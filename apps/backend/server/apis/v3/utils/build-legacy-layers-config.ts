@@ -198,28 +198,34 @@ function buildLayersInfoArray(
   });
 }
 
-/** Pick WMTS matrix metadata when stored under `layer.options.wmts`. */
-function getWmtsOptions(options: Prisma.JsonValue): {
-  layer?: string;
-  matrixSet?: string;
-  style?: string;
-  matrixIds?: unknown[];
-  origin?: unknown[];
-  resolutions?: unknown[];
-} | null {
+/** WMTS request settings stored under `layer.options.wmts`. */
+function getWmtsOptions(
+  options: Prisma.JsonValue
+): Record<string, unknown> | null {
   const opts = getOptionsRecord(options);
   const wmts = opts.wmts;
   if (wmts === null || typeof wmts !== "object" || Array.isArray(wmts)) {
     return null;
   }
-  return wmts as {
-    layer?: string;
-    matrixSet?: string;
-    style?: string;
-    matrixIds?: unknown[];
-    origin?: unknown[];
-    resolutions?: unknown[];
-  };
+  return wmts as Record<string, unknown>;
+}
+
+function wmtsText(value: unknown, fallback = ""): string {
+  return typeof value === "string" && value.length > 0 ? value : fallback;
+}
+
+function wmtsRecord(value: unknown): Record<string, unknown> | undefined {
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return undefined;
+}
+
+function wmtsOrigins(wmts: Record<string, unknown> | null): unknown[] {
+  if (!wmts) return [];
+  if (Array.isArray(wmts.origins)) return wmts.origins;
+  if (Array.isArray(wmts.origin)) return [wmts.origin];
+  return [];
 }
 
 type SearchLayerWithRelations = Prisma.SearchLayerGetPayload<{
@@ -679,30 +685,53 @@ function appendDisplayLayer(
   }
 
   if (bucket === "wmtslayers") {
-    const capLayer = wmtsExtras?.layer ?? selected[0] ?? "";
+    const capLayer = wmtsText(wmtsExtras?.layer, selected[0] ?? "");
+    const dimensions = wmtsRecord(wmtsExtras?.dimensions);
+    const requestEncoding = wmtsText(wmtsExtras?.requestEncoding);
+    const imageFormat = wmtsText(wmtsExtras?.imageFormat);
+    const crossOrigin = wmtsText(wmtsExtras?.crossOrigin);
+    const origins = wmtsOrigins(wmtsExtras);
+    const resolutions = Array.isArray(wmtsExtras?.resolutions)
+      ? wmtsExtras.resolutions
+      : [];
+    const matrixIds = Array.isArray(wmtsExtras?.matrixIds)
+      ? wmtsExtras.matrixIds
+      : [];
     out.wmtslayers.push({
       id: baseId,
       caption: layer.name,
-      url: svc.url,
+      url: wmtsText(wmtsExtras?.url, svc.url),
       layer: capLayer,
-      matrixSet: wmtsExtras?.matrixSet ?? "",
+      matrixSet: wmtsText(wmtsExtras?.matrixSet),
       style:
         wmtsExtras?.style !== undefined && wmtsExtras.style !== ""
           ? wmtsExtras.style
           : (layer.style ?? ""),
+      ...(requestEncoding ? { requestEncoding } : {}),
+      ...(imageFormat ? { imageFormat } : {}),
+      ...(dimensions ? { dimensions } : {}),
       projection: svc.projection ?? "",
       opacity: layer.opacity,
       tiled: layer.tiled,
       maxZoom: layer.maxZoom >= 0 ? layer.maxZoom : -1,
       minZoom: layer.minZoom >= 0 ? layer.minZoom : -1,
-      origin: wmtsExtras?.origin ?? [],
-      resolutions: wmtsExtras?.resolutions ?? [],
-      matrixIds: wmtsExtras?.matrixIds ?? [],
+      // An empty list would replace the client's own defaults, so leave it off.
+      ...(origins.length > 0 ? { origins } : {}),
+      ...(resolutions.length > 0 ? { resolutions } : {}),
+      ...(matrixIds.length > 0 ? { matrixIds } : {}),
+      ...(Array.isArray(wmtsExtras?.sizes) ? { sizes: wmtsExtras.sizes } : {}),
+      ...(wmtsExtras?.tileSize !== undefined && wmtsExtras.tileSize !== ""
+        ? { tileSize: wmtsExtras.tileSize }
+        : {}),
+      ...(Array.isArray(wmtsExtras?.highDpiVariants)
+        ? { highDpiVariants: wmtsExtras.highDpiVariants }
+        : {}),
+      ...(crossOrigin ? { crossOrigin } : {}),
       visibleAtStart: inst.visibleAtStart,
       attribution: metadata?.attribution ?? "",
       legend: layer.legendUrl ?? "",
       legendIcon: layer.legendIconUrl ?? "",
-      rotateMap: "n",
+      rotateMap: wmtsText(wmtsExtras?.rotateMap, "n"),
       drawOrder: inst.zIndex,
     });
     return;

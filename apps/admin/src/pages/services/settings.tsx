@@ -142,7 +142,7 @@ export default function ServiceSettings() {
     service?.type === SERVICE_TYPE.WMS
       ? SERVICE_TYPE.WMS
       : service?.type === SERVICE_TYPE.WMTS
-        ? SERVICE_TYPE.WMS
+        ? SERVICE_TYPE.WMTS
         : service?.type === SERVICE_TYPE.WFS
           ? SERVICE_TYPE.WFS
           : service?.type === SERVICE_TYPE.WFST

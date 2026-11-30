@@ -13,15 +13,11 @@ import {
   MenuItem,
   Typography,
 } from "@mui/material";
-import {
-  Controller,
-  useForm,
-  useWatch,
-  type UseFormRegisterReturn,
-} from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import { useTranslation } from "react-i18next";
 import FormPanel from "../../../components/form-components/form-panel";
+import FileUrlField from "./file-url-field";
 import AttributeMultiSelect from "../feature-info/attribute-multi-select";
 import {
   InlineLabelWithHelp,
@@ -148,57 +144,6 @@ const toFormValues = (values?: LayerInfoClickModalValues): FormValues => ({
   searchOutputFormat: values?.searchOutputFormat ?? "",
   searchGeometryField: values?.searchGeometryField ?? "",
 });
-
-function FileUrlField({
-  labelKey,
-  helpKey,
-  helperText,
-  registration,
-  onFile,
-}: {
-  labelKey: string;
-  helpKey: string;
-  helperText: string;
-  registration: UseFormRegisterReturn;
-  onFile: (fileName: string) => void;
-}) {
-  const { t } = useTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-      <Box sx={{ flex: "1 1 200px", minWidth: 0 }}>
-        <TextFieldWithHelp
-          labelKey={labelKey}
-          helpKey={helpKey}
-          fullWidth
-          helperText={helperText}
-          slotProps={{ inputLabel: { shrink: true } }}
-          {...registration}
-        />
-      </Box>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        onChange={(event) => {
-          // Only the file name is kept; there is no upload yet.
-          const file = event.target.files?.[0];
-          if (file) onFile(file.name);
-          event.target.value = "";
-        }}
-        style={{ display: "none" }}
-      />
-      <Button
-        variant="outlined"
-        onClick={() => inputRef.current?.click()}
-        sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
-      >
-        {t("layers.uploadFile")}
-      </Button>
-    </Box>
-  );
-}
 
 export default function LayerInfoClickModal({
   open,

@@ -132,7 +132,14 @@ export function parseCapabilitiesFromXML(
   const layerCrs: (LayerCrs | null)[] = [];
   const wmsLayerCrs = wmsCrsReader();
 
-  // WFS capabilities use FeatureType elements; WMS/WMTS use Layer elements.
+  if (type === "WMTS") {
+    return {
+      ...readWmtsLayers(xmlDoc),
+      workspaces: [],
+      metadata: serviceMetadata(xmlDoc),
+    };
+  }
+
   const isWFS = type === "WFS";
   const elements = isWFS
     ? xmlDoc.getElementsByTagName("FeatureType")
@@ -183,28 +190,85 @@ export function parseCapabilitiesFromXML(
     }
   }
 
-  // Only the service's own part: a layer's title or abstract is not the service's.
-  const serviceParts = Array.from(
-    xmlDoc.documentElement?.children ?? [],
-  ).filter((child) => SERVICE_PARTS.includes(child.localName));
-  const serviceText = (localName: string) =>
-    serviceParts.map((part) => childText(part, localName)).find(Boolean);
-
   return {
     layers: layerNames,
     workspaces: Array.from(workspaces),
     styles,
     layerInfo,
     projections: inEveryLayer(layerCrs),
-    metadata: {
-      title: serviceText("Title"),
-      description: serviceText("Abstract"),
-      organization: textInside(serviceParts, [
-        "ProviderName",
-        "ContactOrganization",
-        "ContactOrganizationName",
-      ]),
-    },
+    metadata: serviceMetadata(xmlDoc),
+  };
+}
+
+function readWmtsLayers(xmlDoc: Document): {
+  layers: string[];
+  styles: NonNullable<ServiceCapabilities["styles"]>;
+  layerInfo: NonNullable<ServiceCapabilities["layerInfo"]>;
+  projections: string[];
+} {
+  const layers: string[] = [];
+  const styles: NonNullable<ServiceCapabilities["styles"]> = {};
+  const layerInfo: NonNullable<ServiceCapabilities["layerInfo"]> = {};
+  const projections = new Set<string>();
+
+  for (const matrixSet of elementsByLocalName(xmlDoc, "TileMatrixSet")) {
+    if (matrixSet.parentElement?.localName !== "Contents") continue;
+    const code = crsCode(childText(matrixSet, "SupportedCRS") ?? "");
+    if (code) projections.add(code);
+  }
+
+  for (const layer of elementsByLocalName(xmlDoc, "Layer")) {
+    if (layer.parentElement?.localName !== "Contents") continue;
+    const name = childText(layer, "Identifier");
+    if (!name) continue;
+    layers.push(name);
+    layerInfo[name] = {
+      title: childText(layer, "Title"),
+      abstract: childText(layer, "Abstract"),
+    };
+    styles[name] = Array.from(layer.children)
+      .filter((child) => child.localName === "Style")
+      .flatMap((style) => {
+        const styleName = childText(style, "Identifier");
+        if (!styleName) return [];
+        const legend = Array.from(style.children).find(
+          (child) => child.localName === "LegendURL",
+        );
+        const legendUrl = legend ? attributeByLocalName(legend, "href") : "";
+        return [{ name: styleName, ...(legendUrl ? { legendUrl } : {}) }];
+      });
+  }
+
+  return { layers, styles, layerInfo, projections: [...projections] };
+}
+
+function elementsByLocalName(root: Document, localName: string): Element[] {
+  return Array.from(root.getElementsByTagName("*")).filter(
+    (element) => element.localName === localName,
+  );
+}
+
+function attributeByLocalName(element: Element, localName: string): string {
+  for (const attribute of Array.from(element.attributes)) {
+    if (attribute.localName === localName && attribute.value) return attribute.value;
+  }
+  return "";
+}
+
+function serviceMetadata(xmlDoc: Document): ServiceCapabilities["metadata"] {
+  const serviceParts = Array.from(xmlDoc.documentElement?.children ?? []).filter(
+    (child) => SERVICE_PARTS.includes(child.localName),
+  );
+  const serviceText = (localName: string) =>
+    serviceParts.map((part) => childText(part, localName)).find(Boolean);
+  return {
+    title: serviceText("Title"),
+    description: serviceText("Abstract"),
+    organization: textInside(serviceParts, [
+      "ProviderName",
+      "ContactOrganization",
+      "ContactOrganizationName",
+    ]),
   };
 }
 

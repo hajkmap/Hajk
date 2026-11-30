@@ -84,6 +84,12 @@ import {
 import SublayerInfoClickSettings from "./feature-info/sublayer-infoclick-settings";
 import VectorLayerSettings from "./components/vector-layer-settings";
 import { vectorOptionsFromForm } from "./components/vector-options";
+import WmtsLayerSettings from "./components/wmts-layer-settings";
+import FileUrlField from "./components/file-url-field";
+import {
+  wmtsFormIssues,
+  wmtsStoredFromForm,
+} from "./components/wmts-fields";
 import EditingLayerSettings from "./components/editing-layer-settings";
 import {
   defaultEditingOptions,
@@ -331,7 +337,7 @@ export default function LayerSettings() {
       service?.type === SERVICE_TYPE.WMS
         ? SERVICE_TYPE.WMS
         : service?.type === SERVICE_TYPE.WMTS
-          ? SERVICE_TYPE.WMS
+          ? SERVICE_TYPE.WMTS
           : service?.type === SERVICE_TYPE.WFS
             ? SERVICE_TYPE.WFS
             : service?.type === SERVICE_TYPE.WFST
@@ -371,8 +377,10 @@ export default function LayerSettings() {
   const infoClickTarget = infoClickTargetFor(service?.type, layerCategory);
   const isSearchLayer = layerCategory === "search";
   const isVectorLayer = service?.type === SERVICE_TYPE.VECTOR;
+  const isWmtsLayer =
+    service?.type === SERVICE_TYPE.WMTS && layerCategory === "display";
   const showWmsDisplayOptions =
-    settingsVisibility.showDisplayRequestOptions && !isVectorLayer;
+    settingsVisibility.showDisplayRequestOptions && !isVectorLayer && !isWmtsLayer;
 
   const layerEditingDefaults = useMemo(() => {
     if (!layer) return null;
@@ -516,6 +524,17 @@ export default function LayerSettings() {
     () => selectedRowsData?.map((row) => row?.layer ?? ""),
     [selectedRowsData],
   );
+
+  useEffect(() => {
+    if (!isWmtsLayer) return;
+    const picked = (selectedRowObjects ?? []).find((name) => name.length > 0);
+    if (!picked) return;
+    const current = String(getValues("options.wmts.layer") ?? "");
+    if (current === picked) return;
+    setValue("options.wmts.layer", picked, {
+      shouldDirty: picked !== (layer?.selectedLayers?.[0] ?? ""),
+    });
+  }, [isWmtsLayer, selectedRowObjects, getValues, setValue, layer?.selectedLayers]);
 
   const infoboxTypeNames = useMemo(() => {
     const selected = (selectedRowObjects ?? []).filter(Boolean);
@@ -849,7 +868,37 @@ export default function LayerSettings() {
                         .filter((s) => s.length > 0)
                     : undefined;
 
-              if (selectedRowObjects?.length === 0) {
+              const wmtsValue = (
+                data.options as { wmts?: { layer?: string; style?: string } }
+              )?.wmts;
+              const wmtsIssues = isWmtsLayer ? wmtsFormIssues(wmtsValue) : [];
+              if (wmtsIssues.includes("highDpiVariants")) {
+                toast.warning(t("layers.wmts.highDpiIncomplete"), {
+                  position: "bottom-left",
+                  theme: palette.mode,
+                  hideProgressBar: true,
+                });
+              }
+              const missingWmtsFields = wmtsIssues.filter(
+                (issue) => issue !== "highDpiVariants",
+              );
+              if (missingWmtsFields.length > 0) {
+                toast.warning(
+                  t("layers.wmts.incomplete", {
+                    fields: missingWmtsFields
+                      .map((issue) => t(`layers.wmts.${issue}`))
+                      .join(", "),
+                  }),
+                  {
+                    position: "bottom-left",
+                    theme: palette.mode,
+                    hideProgressBar: true,
+                  },
+                );
+              }
+              if (wmtsIssues.length > 0) return;
+
+              if (!isWmtsLayer && selectedRowObjects?.length === 0) {
                 toast.warning(t("layers.noLayersSelected"), {
                   position: "bottom-left",
                   theme: palette.mode,
@@ -879,7 +928,7 @@ export default function LayerSettings() {
                 zIndex: toNumber(data.zIndex),
                 showMetadata: data.showMetadata,
                 infoClickActive: data.infoClickActive,
-                style: data.style,
+                style: isWmtsLayer ? (wmtsValue?.style ?? "") : data.style,
                 legendUrl: data.legendUrl,
                 legendIconUrl: data.legendIconUrl,
                 legendOptions: data.legendOptions,
@@ -943,13 +992,16 @@ export default function LayerSettings() {
                     (data.options as { visibleUntil?: string })?.visibleUntil,
                   ),
                   ...(isVectorLayer ? vectorOptionsFromForm(data.options) : {}),
+                  ...(isWmtsLayer ? { wmts: wmtsStoredFromForm(wmtsValue) } : {}),
                   ...(settingsVisibility.showEditingSettingsPanel && {
                     ...editingOptions,
                     editableFields: editingEditableFields,
                     nonEditableFields: editingNonEditableFields,
                   }),
                 },
-                selectedLayers: selectedRowObjects,
+                selectedLayers: isWmtsLayer
+                  ? [String(wmtsValue?.layer ?? "").trim()]
+                  : selectedRowObjects,
               });
 
               void handleUpdateLayer(normalized);
@@ -1329,6 +1381,18 @@ export default function LayerSettings() {
           </Box>
 
           <Box sx={{ display: showDisplayTab ? "block" : "none" }}>
+            {isWmtsLayer && (
+              <WmtsLayerSettings
+                key={`${layer.id}:${layer.lastSavedDate ?? ""}`}
+                control={control}
+                register={register}
+                setValue={setValue}
+                getValues={getValues}
+                serviceUrl={service?.url ?? ""}
+                searchTerm={settingsSearchTerm}
+                allValues={showSettingsSearchUi ? getValues() : undefined}
+              />
+            )}
             {isVectorLayer && (
               <VectorLayerSettings
                 control={control}
@@ -1641,9 +1705,11 @@ export default function LayerSettings() {
                   "layers.opacity",
                   "layers.minZoom",
                   "layers.maxZoom",
-                  "layers.zIndex",
+                  ...(isWmtsLayer ? [] : ["layers.zIndex"]),
                   "layers.style",
                   "layers.legendOptions",
+                  "layers.legend",
+                  "layers.legendIcon",
                   "layers.minMaxZoomAlertOnToggleOnly",
                 ),
                 "opacitet",
@@ -1654,9 +1720,11 @@ export default function LayerSettings() {
                 "opacity",
                 "minZoom",
                 "maxZoom",
-                "zIndex",
+                ...(isWmtsLayer ? [] : ["zIndex"]),
                 "style",
                 "legendOptions",
+                "legendUrl",
+                "legendIconUrl",
               ]}
               allValues={showSettingsSearchUi ? getValues() : undefined}
               searchTerm={settingsSearchTerm}
@@ -1770,6 +1838,7 @@ export default function LayerSettings() {
                       />
                     </FormFieldRow>
                   </SettingsSearchField>
+                  {!isWmtsLayer && (
                   <SettingsSearchField
                     labelKeys={["layers.zIndex"]}
                     fields={["zIndex"]}
@@ -1789,7 +1858,8 @@ export default function LayerSettings() {
                       />
                     </FormFieldRow>
                   </SettingsSearchField>
-                  {!isVectorLayer && (
+                  )}
+                  {!isVectorLayer && !isWmtsLayer && (
                   <SettingsSearchField
                     labelKeys={["layers.legendOptions"]}
                     fields={["legendOptions"]}
@@ -1807,12 +1877,52 @@ export default function LayerSettings() {
                     </FormFieldRow>
                   </SettingsSearchField>
                   )}
+                  {isWmtsLayer && (
+                  <>
+                  <SettingsSearchField
+                    labelKeys={["layers.legend"]}
+                    fields={["legendUrl"]}
+                    synonyms={["teckenförklaring", "legend"]}
+                    searchTerm={settingsSearchTerm}
+                    allValues={showSettingsSearchUi ? getValues() : undefined}
+                  >
+                    <FormFieldRow newRow>
+                      <FileUrlField
+                        labelKey="layers.legend"
+                        helpKey="layers.help.legend"
+                        registration={register("legendUrl")}
+                        onFile={(name) =>
+                          setValue("legendUrl", name, { shouldDirty: true })
+                        }
+                      />
+                    </FormFieldRow>
+                  </SettingsSearchField>
+                  <SettingsSearchField
+                    labelKeys={["layers.legendIcon"]}
+                    fields={["legendIconUrl"]}
+                    synonyms={["teckenförklaringsikon", "legendIcon"]}
+                    searchTerm={settingsSearchTerm}
+                    allValues={showSettingsSearchUi ? getValues() : undefined}
+                  >
+                    <FormFieldRow newRow>
+                      <FileUrlField
+                        labelKey="layers.legendIcon"
+                        helpKey="layers.help.legendIcon"
+                        registration={register("legendIconUrl")}
+                        onFile={(name) =>
+                          setValue("legendIconUrl", name, { shouldDirty: true })
+                        }
+                      />
+                    </FormFieldRow>
+                  </SettingsSearchField>
+                  </>
+                  )}
                   <SettingsSearchField
                     labelKeys={["layers.minMaxZoomAlertOnToggleOnly"]}
                     searchTerm={settingsSearchTerm}
                     allValues={showSettingsSearchUi ? getValues() : undefined}
                   >
-                    <FormFieldRow>
+                    <FormFieldRow newRow={isWmtsLayer}>
                       <FormGroup>
                         <Controller
                           name="minMaxZoomAlertOnToggleOnly"
@@ -2980,6 +3090,7 @@ export default function LayerSettings() {
                 singleSelection={
                   layerCategory === "editing" ||
                   isSearchLayer ||
+                  isWmtsLayer ||
                   (layerCategory === "display" && isVectorLayer)
                 }
               />

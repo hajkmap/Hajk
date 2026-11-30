@@ -388,7 +388,7 @@ export default function LayersList({
     const serviceType = selectedService?.type;
     if (!serviceType) return undefined;
     return serviceType === SERVICE_TYPE.WMTS
-      ? SERVICE_TYPE.WMS
+      ? SERVICE_TYPE.WMTS
       : serviceType === SERVICE_TYPE.WFST
         ? SERVICE_TYPE.WFS
         : serviceType === SERVICE_TYPE.VECTOR

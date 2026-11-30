@@ -4,6 +4,7 @@ import type { EditableFieldConfig } from "./types/editing-layer";
 import { editingOptionsFrom } from "./types/editing-layer";
 import { toDateTimeLocal } from "../../lib/availability";
 import { infoClickLayersFrom } from "./feature-info/infoclick-target";
+import { wmtsFormFromStored } from "./components/wmts-fields";
 
 /** Geometry field from searchSettings (search) or top-level scalar (editing). */
 export function getLayerGeometryField(layer: Layer): string {
@@ -146,6 +147,10 @@ export function buildLayerSettingsFormValues(
       filterAttribute: optionText(layerOptions.filterAttribute),
       filterComparer: optionText(layerOptions.filterComparer) || "eq",
       filterValue: optionText(layerOptions.filterValue),
+      wmts: wmtsFormFromStored(layerOptions.wmts, {
+        layer: layer.selectedLayers?.[0] ?? "",
+        style: layer.style ?? "",
+      }),
     },
   };
 }

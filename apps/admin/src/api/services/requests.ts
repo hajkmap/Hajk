@@ -230,7 +230,7 @@ const CAPABILITIES_SERVICE_TYPE_BY_SERVICE_TYPE: Partial<
   Record<string, string>
 > = {
   WMS: "WMS",
-  WMTS: "WMS",
+  WMTS: "WMTS",
   WFS: "WFS",
   WFST: "WFS",
   VECTOR: "WFS",
@@ -467,7 +467,11 @@ export const fetchCapabilities = async (
   signal?: AbortSignal,
 ): Promise<ServiceCapabilities> => {
   const response = await fetch(
-    serviceRequestUrl(baseUrl, { SERVICE: type, REQUEST: "GetCapabilities" }),
+    serviceRequestUrl(baseUrl, {
+      SERVICE: type,
+      REQUEST: "GetCapabilities",
+      ...(type === "WMTS" ? { VERSION: "1.0.0" } : {}),
+    }),
     { signal },
   );
 
