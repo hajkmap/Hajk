@@ -32,6 +32,11 @@ export interface Service {
   lastChecked?: string;
   deletedAt?: string | null;
   layerCount?: number;
+  _count?: {
+    displayLayers: number;
+    searchLayers: number;
+    editingLayers: number;
+  };
   options: Record<string, unknown>;
 }
 

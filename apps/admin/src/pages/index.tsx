@@ -10,6 +10,8 @@ import { useGroups } from "../api/groups/hooks";
 import { useTools } from "../api/tools/hooks";
 import { useUsers } from "../api/users/hooks";
 import MapsPanel from "./home/components/maps-panel";
+import ServicesPanel from "./home/components/services-panel";
+import GroupsPanel from "./home/components/groups-panel";
 import OverviewPanel, {
   type OverviewItem,
 } from "./home/components/overview-panel";
@@ -133,6 +135,14 @@ export default function IndexPage() {
         </Grid>
 
         {/* Row 3: Entity Distribution + Entity Counts */}
+        <Grid component="div" size={12}>
+          <ServicesPanel />
+        </Grid>
+
+        <Grid component="div" size={12}>
+          <GroupsPanel />
+        </Grid>
+
         <Grid component="div" size={12}>
           <Grid component="div" container spacing={2}>
             <Grid component="div" size={{ xs: 12, md: 6 }}>
