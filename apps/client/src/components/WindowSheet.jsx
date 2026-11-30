@@ -204,11 +204,11 @@ const WindowSheet = ({
                       display: "flex",
                     }}
                   >
-                    {headerButtons.map((button, index) => {
+                    {headerButtons.map((button) => {
                       const Icon = button.icon.type;
                       return (
                         <IconButton
-                          key={index}
+                          key={button.description}
                           size="small"
                           onClick={button.onClickCallback}
                         >
