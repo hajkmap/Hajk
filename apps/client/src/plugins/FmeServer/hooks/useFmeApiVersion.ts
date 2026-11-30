@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { hfetch } from "../../../utils/FetchWrapper";
 import { detectFmeApiVersion } from "../api/version";
-import type { FmeApiVersion } from "../types";
+import type { FetchFn, FmeApiVersion } from "../types";
 
 interface UseFmeApiVersionResult {
   apiVersion: FmeApiVersion | null;
@@ -16,7 +15,8 @@ interface UseFmeApiVersionResult {
  * Simply probes an endpoint and checks if it is available. (We probe for v4 first, then v3 if not available.)
  */
 export default function useFmeApiVersion(
-  proxyBase: string
+  proxyBase: string,
+  fetchFn: FetchFn
 ): UseFmeApiVersionResult {
   const hasProxyBase = Boolean(proxyBase);
   const [apiVersion, setApiVersion] = useState<FmeApiVersion | null>(null);
@@ -30,7 +30,7 @@ export default function useFmeApiVersion(
 
     let cancelled = false;
 
-    detectFmeApiVersion(proxyBase, hfetch)
+    detectFmeApiVersion(proxyBase, fetchFn)
       .then((version) => {
         if (!cancelled) {
           setApiVersion(version);
@@ -47,7 +47,7 @@ export default function useFmeApiVersion(
     return () => {
       cancelled = true;
     };
-  }, [hasProxyBase, proxyBase]);
+  }, [hasProxyBase, proxyBase, fetchFn]);
 
   return {
     apiVersion,

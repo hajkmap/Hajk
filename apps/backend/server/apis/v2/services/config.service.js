@@ -598,6 +598,17 @@ class ConfigServiceV2 {
       );
       // And then update the mapConfig with the products.
       mapConfig.tools[fmeServerIndexInTools].options.products = products;
+
+      // Remove the product groups that no longer have any products, so that the
+      // client doesn't show empty groups (and their names aren't sent to users
+      // who can't use them).
+      const { productGroups } = mapConfig.tools[fmeServerIndexInTools].options;
+      if (Array.isArray(productGroups)) {
+        mapConfig.tools[fmeServerIndexInTools].options.productGroups =
+          productGroups.filter((group) =>
+            products.some((product) => product.group === group)
+          );
+      }
     }
 
     return mapConfig;

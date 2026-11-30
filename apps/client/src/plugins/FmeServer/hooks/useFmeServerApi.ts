@@ -1,5 +1,4 @@
 import { useCallback, useRef } from "react";
-import { hfetch } from "../../../utils/FetchWrapper";
 import {
   getDataDownloadUrl,
   getDataUploadUrl,
@@ -58,8 +57,11 @@ export default function useFmeServerApi(
   proxyBase: string,
   model: FmeServerModelInterface
 ): FmeServerApi {
-  const { apiVersion, isReady, isResolving, error } =
-    useFmeApiVersion(proxyBase);
+  const fmeFetch = model.fetch;
+  const { apiVersion, isReady, isResolving, error } = useFmeApiVersion(
+    proxyBase,
+    fmeFetch
+  );
   // Created on first use: crypto.randomUUID only exists in secure contexts
   // (HTTPS or localhost), and Hajk is sometimes served over plain HTTP.
   const uploadSessionIdRef = useRef<string | null>(null);
@@ -74,7 +76,7 @@ export default function useFmeServerApi(
         const formData = new FormData();
         formData.append("file", file, file.name);
 
-        const response = await hfetch(
+        const response = await fmeFetch(
           getDataUploadUrl(proxyBase, product, {
             sessionId: getUploadSessionId(),
           }),
@@ -94,7 +96,7 @@ export default function useFmeServerApi(
         return { error: true, path: null };
       }
     },
-    [getUploadSessionId, proxyBase]
+    [getUploadSessionId, proxyBase, fmeFetch]
   );
 
   const fetchProductParameters = useCallback(
@@ -115,7 +117,7 @@ export default function useFmeServerApi(
           product.workspace,
           apiVersion
         );
-        const response = await hfetch(url);
+        const response = await fmeFetch(url);
         if (!response.ok) {
           return { error: true, parameters: [] as PublishedParameter[] };
         }
@@ -128,7 +130,7 @@ export default function useFmeServerApi(
         return { error: true, parameters: [] as PublishedParameter[] };
       }
     },
-    [apiVersion, isReady, model, proxyBase]
+    [apiVersion, isReady, model, proxyBase, fmeFetch]
   );
 
   const submitApiOrder = useCallback(
@@ -147,7 +149,7 @@ export default function useFmeServerApi(
 
       try {
         const url = getSubmitJobUrl(proxyBase, product, apiVersion);
-        const response = await hfetch(url, {
+        const response = await fmeFetch(url, {
           method: "POST",
           body: JSON.stringify(
             buildSubmitBody(product, parametersToSend, apiVersion)
@@ -164,7 +166,7 @@ export default function useFmeServerApi(
         return { error: true, jobId: null };
       }
     },
-    [apiVersion, isReady, model, proxyBase]
+    [apiVersion, isReady, model, proxyBase, fmeFetch]
   );
 
   const submitDataDownloadOrder = useCallback(
@@ -174,16 +176,19 @@ export default function useFmeServerApi(
       userEmail: string
     ) => {
       try {
-        const response = await hfetch(getDataDownloadUrl(proxyBase, product), {
-          method: "POST",
-          body: model.buildDataDownloadFormBody(
-            product,
-            productParameters,
-            userEmail
-          ),
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        });
+        const response = await fmeFetch(
+          getDataDownloadUrl(proxyBase, product),
+          {
+            method: "POST",
+            body: model.buildDataDownloadFormBody(
+              product,
+              productParameters,
+              userEmail
+            ),
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          }
+        );
         if (!response.ok) {
           return { error: true, jobId: null };
         }
@@ -193,7 +198,7 @@ export default function useFmeServerApi(
         return { error: true, jobId: null };
       }
     },
-    [model, proxyBase]
+    [model, proxyBase, fmeFetch]
   );
 
   const fetchJobStatus = useCallback(
@@ -203,7 +208,7 @@ export default function useFmeServerApi(
       }
 
       try {
-        const response = await hfetch(
+        const response = await fmeFetch(
           getJobStatusUrl(proxyBase, jobId, apiVersion)
         );
         if (!response.ok) {
@@ -218,7 +223,7 @@ export default function useFmeServerApi(
         return { error: true, status: null };
       }
     },
-    [apiVersion, isReady, proxyBase]
+    [apiVersion, isReady, proxyBase, fmeFetch]
   );
 
   const placeOrder = useCallback(
