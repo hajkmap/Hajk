@@ -253,7 +253,7 @@ export function InstructionOption({
 /** The AD groups whose members get the tool. */
 export function GroupsOption({ control }: { control: Control<FieldValues> }) {
   return (
-    <FormFieldRow>
+    <FormFieldRow fullWidth>
       <VisibleForGroupsField control={control} />
     </FormFieldRow>
   );
