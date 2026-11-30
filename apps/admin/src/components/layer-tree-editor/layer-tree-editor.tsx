@@ -7,7 +7,6 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import {
-  isSavedHere,
   LAYER_TREE_SAVE_KEY,
   useGroupTree,
   useLatestLayerTree,
@@ -16,6 +15,7 @@ import {
 } from "../../api/layer-tree";
 import { useLayers } from "../../api/layers";
 import type { Presence, PresenceResource } from "../../api/presence";
+import { isSavedHere } from "../../api/saved-here";
 import PresenceNotice, { type PresenceShadowOf } from "../presence-notice";
 import { CATALOG_DRAG_TYPE } from "./lists/types";
 import LayerTreeBackground from "./layer-tree-background";
@@ -84,6 +84,12 @@ interface LayerTreeEditorProps {
   /** Unsaved edits; the page saves them with its own save button. */
   draft: LayerTreeDraft | null;
   onDraftChange: (draft: LayerTreeDraft | null) => void;
+  /**
+   * Map mode: which of the tree, the background and the draw order is shown,
+   * when the page keeps it; otherwise the editor does.
+   */
+  tab?: LayerTreeMapTab;
+  onTabChange?: (tab: LayerTreeMapTab) => void;
   /** Map mode: what the map's layerswitcher shows, to look like it. */
   preview?: LayerTreePreviewOptions;
   /** Map mode: where the page shows the move zone, beside its save button. */
@@ -107,6 +113,8 @@ export default function LayerTreeEditor({
   ownerId,
   draft,
   onDraftChange,
+  tab: pageTab,
+  onTabChange,
   preview = NO_LAYERSWITCHER,
   moveZoneHost = null,
   presence,
@@ -117,7 +125,9 @@ export default function LayerTreeEditor({
   const { data: catalogLayers } = useLayers();
   const query = mode === "group" ? groupTree : mapTree;
   const isSaving = useIsMutating({ mutationKey: LAYER_TREE_SAVE_KEY }) > 0;
-  const [tab, setTab] = useState<LayerTreeMapTab>("layers");
+  const [ownTab, setOwnTab] = useState<LayerTreeMapTab>("layers");
+  const tab = pageTab ?? ownTab;
+  const setTab = onTabChange ?? setOwnTab;
 
   const activeDraft = isLayerTreeDraftFor(draft, mode, ownerId) ? draft : null;
   const baseline = useLayerTreeBaseline(
@@ -189,17 +199,16 @@ export default function LayerTreeEditor({
     };
   };
 
-  // Every change goes through here, so Ctrl+Z can take it back, also past a
-  // save made here.
+  // Every change goes through here, so the page's Ångra can take it back,
+  // also past a save made here.
   const history = useDraftHistory({
     owner: `${mode}:${ownerId}`,
     savedAt: baseline ? baseline.savedAt : undefined,
-    savedHere: (at) => isSavedHere(mode, ownerId, at),
+    savedHere: (at) => at !== null && isSavedHere(`${mode}:${ownerId}`, at),
     draft: activeDraft,
     onDraftChange,
     current: { nodes, settings, background, drawOrder: fullDrawOrder },
     draftFor,
-    disabled: isSaving,
   });
 
   /** Keeps what differs from the saved state; no draft when nothing does. */
@@ -379,7 +388,6 @@ export default function LayerTreeEditor({
           onSettingsChange={(next) => updateDraft({ settings: next })}
           frame={mode === "map" ? framed : undefined}
           showSearch={mode === "group" || preview.showFilter}
-          history={history}
           shadow={
             shadowOf ? { rows: shadowRows, state: shadowState } : undefined
           }

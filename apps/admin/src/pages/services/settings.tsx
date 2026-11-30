@@ -65,6 +65,9 @@ import LayersGrid from "./layers-grid";
 import ServiceUsagePanel from "./service-usage-panel";
 import { toast } from "react-toastify";
 import FormActionPanel from "../../components/form-action-panel";
+import { useUndoStack } from "../../components/undo/use-undo-stack";
+import { useFormHistory } from "../../components/undo/use-form-history";
+import { isSavedHere } from "../../api/saved-here";
 import { SquareSpinnerComponent } from "../../components/progress/square-progress";
 import useAppStateStore from "../../store/use-app-state-store";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router";
@@ -164,6 +167,10 @@ export default function ServiceSettings() {
     type: capabilitiesType,
   });
 
+  const form = useForm<FieldValues>({
+    mode: "onChange",
+    reValidateMode: "onChange",
+  });
   const {
     register,
     handleSubmit,
@@ -172,9 +179,17 @@ export default function ServiceSettings() {
     getValues,
     reset,
     formState: { errors, isDirty },
-  } = useForm<FieldValues>({
-    mode: "onChange",
-    reValidateMode: "onChange",
+  } = form;
+
+  const history = useUndoStack({
+    itemKey: serviceId,
+    place: activeTab,
+    onReveal: setActiveTab,
+    disabled: updateStatus === "pending",
+  });
+  useFormHistory(form, history, {
+    savedAt: service?.lastSavedDate,
+    savedHere: (at) => isSavedHere(`service:${serviceId}`, at),
   });
 
   // Reset form with service data when it loads
@@ -451,6 +466,7 @@ export default function ServiceSettings() {
         lastSavedBy={service?.lastSavedBy}
         lastSavedDate={service?.lastSavedDate}
         isDirty={isDirty && availabilityPeriodValid}
+        history={history}
         warning={
           <Box sx={{ mt: 1 }}>
             <Button

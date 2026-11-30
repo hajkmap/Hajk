@@ -14,6 +14,7 @@ import {
 } from "./requests";
 import { Tool, ToolType, ToolCreateInput, ToolUpdateInput } from "./types";
 import { MapSummary } from "../maps";
+import { markSavedHere } from "../saved-here";
 
 // React Query hook to fetch all tool instances
 // This hook uses the `getTools` function from the tools `requests` module
@@ -60,7 +61,8 @@ export const useUpdateTool = () => {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: ToolUpdateInput }) =>
       updateTool(id, data),
-    onSuccess: () => {
+    onSuccess: (tool, { id }) => {
+      markSavedHere(`tool:${id}`, tool.lastSavedDate);
       void queryClient.invalidateQueries({ queryKey: ["tools"] });
       void queryClient.invalidateQueries({ queryKey: ["toolsByMap"] });
     },

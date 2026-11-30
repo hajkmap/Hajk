@@ -32,6 +32,7 @@ import {
   getLayersUsageSummary,
 } from "./requests";
 import { Service, useServiceCapabilities, SERVICE_TYPE } from "../services";
+import { markSavedHere } from "../saved-here";
 
 // A React Query hook to fetch all layers
 // This hook uses the `getLayers` function from the layers `requests` module
@@ -126,6 +127,8 @@ export const useUpdateLayer = () => {
       data: LayerUpdateInput;
     }) => updateLayer(layerId, data),
     onSuccess: (data, { layerId }) => {
+      // Before the layer shows, so the page knows the save is its own.
+      markSavedHere(`layer:${layerId}`, data.lastSavedDate);
       queryClient.setQueryData(["layers", layerId], data);
       void queryClient.invalidateQueries({ queryKey: ["layers"] });
       void queryClient.invalidateQueries({ queryKey: ["layersUsageSummary"] });

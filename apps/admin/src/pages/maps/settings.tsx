@@ -81,6 +81,7 @@ import {
   removeToolFromZones,
   targetToZoneKey,
   toolIdFromZoneItemId,
+  toolsDraftSignature,
   zonesToToolsPayload,
   type MapToolsDraftState,
   type ToolWindowSize,
@@ -95,12 +96,20 @@ import { type ToolColumnOrder } from "./map-tools-layout";
 import { usePresence } from "../../api/presence";
 import { SettingsPageTabs } from "../../components/settings-page-tabs";
 import UnsavedChangesGuard from "../../components/unsaved-changes-guard";
+import { UndoProvider } from "../../components/undo/undo-context";
+import { useUndoStack } from "../../components/undo/use-undo-stack";
+import { useUndoSource } from "../../components/undo/use-undo-source";
+import { useFormHistory } from "../../components/undo/use-form-history";
+import { isSavedHere } from "../../api/saved-here";
 import {
   isLayerTreeDraftFor,
   toLayerTreeShadow,
   useSaveLayerTree,
   type LayerTreeDraft,
+  type LayerTreeMapTab,
 } from "../../components/layer-tree-editor";
+
+const TOOLS_BOARD = "toolsBoard";
 
 const MAP_PAGE_TABS = [
   { key: "settings", labelKey: "common.settings", icon: <SettingsIcon /> },
@@ -221,6 +230,30 @@ export default function MapSettings() {
   };
   const showSettingsSearchUi =
     activeTab === "settings" && settingsSection === "search";
+
+  // The fields, the layer tree and the tools board share one undo stack.
+  // Undo puts a step back where it was made: the tab, and the section of the
+  // settings or the tab of the layer tree.
+  const [layerTreeTab, setLayerTreeTab] = useState<LayerTreeMapTab>("layers");
+  const history = useUndoStack({
+    itemKey: mapName,
+    place:
+      activeTab === "settings"
+        ? `settings/${settingsSection}`
+        : activeTab === "menu"
+          ? `menu/${layerTreeTab}`
+          : activeTab,
+    onReveal: (place) => {
+      const [tab, part] = place.split("/");
+      if (tab === "settings") {
+        setSettingsSection(part as MapSettingsSection);
+        return;
+      }
+      if (tab === "menu") setLayerTreeTab(part as LayerTreeMapTab);
+      setActiveTab(tab);
+    },
+    disabled: isSaving || updateStatus === "pending",
+  });
   // Filtering happens in the DOM (see SettingsSearchBox), so the form never
   // re-renders as the user types.
   const settingsSearchTerm = "";
@@ -320,6 +353,34 @@ export default function MapSettings() {
     [mapName, serverToolZones, serverToolsDraftState],
   );
 
+  // The board in the undo stack: whole, also when it is the saved one.
+  useUndoSource<ToolsDraft>(history, TOOLS_BOARD, {
+    capture: () => resolveToolsDraft(toolsDraftRef.current),
+    apply: applyToolsDraft,
+  });
+
+  /** Sets the board after a change made on it, as a step to undo. */
+  const changeToolsDraft = useCallback(
+    (next: ToolsDraft) => {
+      const signature = (draft: ToolsDraft) =>
+        toolsDraftSignature(
+          draft.zones,
+          draft.activeToolIds,
+          draft.windowPositions,
+          draft.windowSizes,
+          draft.inactiveTargets,
+          toolTypesById,
+          draft.indexes,
+        );
+      const before = resolveToolsDraft(toolsDraftRef.current);
+      if (signature(before) !== signature(next)) {
+        history.record(TOOLS_BOARD, before);
+      }
+      applyToolsDraft(next);
+    },
+    [applyToolsDraft, history, resolveToolsDraft, toolTypesById],
+  );
+
   const resolveToolName = useCallback(
     (toolId: number) => {
       const catalogTool = catalogTools?.find(
@@ -337,128 +398,131 @@ export default function MapSettings() {
 
   const toggleToolActive = useCallback(
     (toolId: number, active: boolean) => {
-      setToolsDraft((prev) => {
-        const base = resolveToolsDraft(prev);
-        const nextActiveToolIds = new Set(base.activeToolIds);
-        let nextZones = base.zones;
-        const nextWindowPositions = { ...base.windowPositions };
-        const nextWindowSizes = { ...base.windowSizes };
-        const nextIndexes = { ...base.indexes };
-        const nextInactiveTargets = { ...base.inactiveTargets };
-        const mapToolIds = new Set((mapTools ?? []).map((tool) => tool.toolId));
+      const base = resolveToolsDraft(toolsDraftRef.current);
+      const nextActiveToolIds = new Set(base.activeToolIds);
+      let nextZones = base.zones;
+      const nextWindowPositions = { ...base.windowPositions };
+      const nextWindowSizes = { ...base.windowSizes };
+      const nextIndexes = { ...base.indexes };
+      const nextInactiveTargets = { ...base.inactiveTargets };
+      const mapToolIds = new Set((mapTools ?? []).map((tool) => tool.toolId));
 
-        const clearDraftOnlyToolMeta = (id: number) => {
-          // Tools never persisted on the map should leave no draft residue so
-          // toggling Active back to the server value clears Save dirty state.
-          if (mapToolIds.has(id) || nextInactiveTargets[id] != null) return;
-          delete nextWindowPositions[id];
-          delete nextWindowSizes[id];
-          delete nextIndexes[id];
-        };
+      const clearDraftOnlyToolMeta = (id: number) => {
+        // Tools never persisted on the map should leave no draft residue so
+        // toggling Active back to the server value clears Save dirty state.
+        if (mapToolIds.has(id) || nextInactiveTargets[id] != null) return;
+        delete nextWindowPositions[id];
+        delete nextWindowSizes[id];
+        delete nextIndexes[id];
+      };
 
-        const deactivateTool = (id: number) => {
-          nextActiveToolIds.delete(id);
-          delete nextInactiveTargets[id];
-          nextZones = removeToolFromZones(nextZones, id);
-          clearDraftOnlyToolMeta(id);
-        };
+      const deactivateTool = (id: number) => {
+        nextActiveToolIds.delete(id);
+        delete nextInactiveTargets[id];
+        nextZones = removeToolFromZones(nextZones, id);
+        clearDraftOnlyToolMeta(id);
+      };
 
-        if (active) {
-          const toolType = toolTypesById.get(toolId) ?? "";
-          if (toolType) {
-            for (const activeId of nextActiveToolIds) {
-              if (
-                activeId !== toolId &&
-                toolTypesById.get(activeId) === toolType
-              ) {
-                deactivateTool(activeId);
-              }
+      if (active) {
+        const toolType = toolTypesById.get(toolId) ?? "";
+        if (toolType) {
+          for (const activeId of nextActiveToolIds) {
+            if (
+              activeId !== toolId &&
+              toolTypesById.get(activeId) === toolType
+            ) {
+              deactivateTool(activeId);
             }
           }
-
-          nextActiveToolIds.add(toolId);
-          const fields = getMapToolFieldConfig(toolType);
-          if (fields.windowPosition && !nextWindowPositions[toolId]) {
-            nextWindowPositions[toolId] = "right";
-          }
-          if (fields.index) {
-            nextIndexes[toolId] ??= 0;
-          }
-          // Restore the placement remembered from when it was disabled.
-          const remembered = nextInactiveTargets[toolId];
-          if (remembered) {
-            nextZones = moveToolToZone(
-              nextZones,
-              toolId,
-              resolveToolName(toolId),
-              targetToZoneKey(remembered),
-            );
-            delete nextInactiveTargets[toolId];
-          }
-
-          const placement = findToolPlacement(
-            toolId,
-            nextZones,
-            nextActiveToolIds,
-          );
-          const currentIndex = nextIndexes[toolId];
-          if (placement !== "" && currentIndex != null) {
-            const taken = getTakenIndexesForPlacement(
-              placement,
-              nextIndexes,
-              nextZones,
-              nextActiveToolIds,
-              toolTypesById,
-              toolId,
-              mapTools ?? [],
-            );
-            if (taken.has(currentIndex)) {
-              nextIndexes[toolId] = findNextAvailableToolIndex(
-                currentIndex,
-                1,
-                taken,
-              );
-            }
-          }
-        } else {
-          deactivateTool(toolId);
         }
 
-        return {
-          mapName: mapName ?? "",
-          zones: nextZones,
-          activeToolIds: nextActiveToolIds,
-          windowPositions: nextWindowPositions,
-          windowSizes: nextWindowSizes,
-          indexes: nextIndexes,
-          inactiveTargets: nextInactiveTargets,
-        };
+        nextActiveToolIds.add(toolId);
+        const fields = getMapToolFieldConfig(toolType);
+        if (fields.windowPosition && !nextWindowPositions[toolId]) {
+          nextWindowPositions[toolId] = "right";
+        }
+        if (fields.index) {
+          nextIndexes[toolId] ??= 0;
+        }
+        // Restore the placement remembered from when it was disabled.
+        const remembered = nextInactiveTargets[toolId];
+        if (remembered) {
+          nextZones = moveToolToZone(
+            nextZones,
+            toolId,
+            resolveToolName(toolId),
+            targetToZoneKey(remembered),
+          );
+          delete nextInactiveTargets[toolId];
+        }
+
+        const placement = findToolPlacement(
+          toolId,
+          nextZones,
+          nextActiveToolIds,
+        );
+        const currentIndex = nextIndexes[toolId];
+        if (placement !== "" && currentIndex != null) {
+          const taken = getTakenIndexesForPlacement(
+            placement,
+            nextIndexes,
+            nextZones,
+            nextActiveToolIds,
+            toolTypesById,
+            toolId,
+            mapTools ?? [],
+          );
+          if (taken.has(currentIndex)) {
+            nextIndexes[toolId] = findNextAvailableToolIndex(
+              currentIndex,
+              1,
+              taken,
+            );
+          }
+        }
+      } else {
+        deactivateTool(toolId);
+      }
+
+      changeToolsDraft({
+        mapName: mapName ?? "",
+        zones: nextZones,
+        activeToolIds: nextActiveToolIds,
+        windowPositions: nextWindowPositions,
+        windowSizes: nextWindowSizes,
+        indexes: nextIndexes,
+        inactiveTargets: nextInactiveTargets,
       });
     },
-    [mapName, mapTools, resolveToolsDraft, resolveToolName, toolTypesById],
+    [
+      changeToolsDraft,
+      mapName,
+      mapTools,
+      resolveToolsDraft,
+      resolveToolName,
+      toolTypesById,
+    ],
   );
 
   const setToolWindowPosition = useCallback(
     (toolId: number, position: ToolWindowPosition) => {
-      setToolsDraft((prev) => {
-        const base = resolveToolsDraft(prev);
-        if (!base.activeToolIds.has(toolId)) return prev;
+      const base = resolveToolsDraft(toolsDraftRef.current);
+      if (!base.activeToolIds.has(toolId)) return;
 
-        return {
-          mapName: mapName ?? "",
-          zones: base.zones,
-          activeToolIds: new Set(base.activeToolIds),
-          windowPositions: {
-            ...base.windowPositions,
-            [toolId]: position,
-          },
-          windowSizes: { ...base.windowSizes },
-          indexes: { ...base.indexes },
-          inactiveTargets: { ...base.inactiveTargets },
-        };
+      changeToolsDraft({
+        mapName: mapName ?? "",
+        zones: base.zones,
+        activeToolIds: new Set(base.activeToolIds),
+        windowPositions: {
+          ...base.windowPositions,
+          [toolId]: position,
+        },
+        windowSizes: { ...base.windowSizes },
+        indexes: { ...base.indexes },
+        inactiveTargets: { ...base.inactiveTargets },
       });
     },
-    [mapName, resolveToolsDraft],
+    [changeToolsDraft, mapName, resolveToolsDraft],
   );
 
   const setToolWindowSize = useCallback(
@@ -479,7 +543,7 @@ export default function MapSettings() {
         else nextSize.height = size.height;
       }
 
-      applyToolsDraft({
+      changeToolsDraft({
         mapName: mapName ?? "",
         zones: base.zones,
         activeToolIds: new Set(base.activeToolIds),
@@ -492,7 +556,7 @@ export default function MapSettings() {
         inactiveTargets: { ...base.inactiveTargets },
       });
     },
-    [mapName, resolveToolsDraft, applyToolsDraft],
+    [mapName, resolveToolsDraft, changeToolsDraft],
   );
 
   const addToolToPlacement = useCallback(
@@ -556,7 +620,7 @@ export default function MapSettings() {
         nextIndexes[toolId] = maxIndex + 1;
       }
 
-      applyToolsDraft({
+      changeToolsDraft({
         mapName: mapName ?? "",
         zones: nextZones,
         activeToolIds: nextActiveToolIds,
@@ -567,7 +631,7 @@ export default function MapSettings() {
       });
     },
     [
-      applyToolsDraft,
+      changeToolsDraft,
       mapName,
       mapTools,
       resolveToolName,
@@ -602,7 +666,7 @@ export default function MapSettings() {
         });
       });
 
-      applyToolsDraft({
+      changeToolsDraft({
         mapName: mapName ?? "",
         zones: applyOrderedToolsToZones(orderedByZone, resolveToolName),
         activeToolIds: nextActive,
@@ -612,7 +676,7 @@ export default function MapSettings() {
         inactiveTargets: nextInactive,
       });
     },
-    [applyToolsDraft, mapName, resolveToolName, resolveToolsDraft],
+    [changeToolsDraft, mapName, resolveToolName, resolveToolsDraft],
   );
 
   const mapFormBaseline = useMemo(
@@ -633,16 +697,21 @@ export default function MapSettings() {
 
   const formBaseline = committedFormBaseline ?? mapFormBaseline;
 
+  const form = useForm<FieldValues>({
+    mode: "onChange",
+    reValidateMode: "onChange",
+    values: formBaseline ?? undefined,
+  });
   const {
     register,
     control,
     getValues,
     setValue,
     formState: { isDirty },
-  } = useForm<FieldValues>({
-    mode: "onChange",
-    reValidateMode: "onChange",
-    values: formBaseline ?? undefined,
+  } = form;
+  useFormHistory(form, history, {
+    savedAt: map?.lastSavedDate,
+    savedHere: (at) => isSavedHere(`map:${mapName}`, at),
   });
 
   const mainProjectionCode = useWatch({ control, name: "projection.code" }) as
@@ -897,6 +966,7 @@ export default function MapSettings() {
           !scalesBlockSave &&
           visibilityPeriodValid
         }
+        history={history}
         sidebarExtra={
           mapLayersMoveZoneVisible || activeTab === "tools" ? (
             <Box
@@ -977,21 +1047,25 @@ export default function MapSettings() {
         </Box>
 
         {activeTab === "menu" && (
-          <MapContentPanel
-            mapName={mapName}
-            mapTools={mapTools}
-            catalogTools={catalogTools}
-            activeToolIds={activeToolIds}
-            onLayerTreeOpenChange={handleLayerTreeOpenChange}
-            moveZoneHostRef={mapLayersMoveZoneHostRef}
-            layerTreeDraft={layerTreeDraft}
-            onLayerTreeDraftChange={setLayerTreeDraft}
-            presence={
-              presenceResource
-                ? { resource: presenceResource, data: presence }
-                : undefined
-            }
-          />
+          <UndoProvider value={history}>
+            <MapContentPanel
+              mapName={mapName}
+              mapTools={mapTools}
+              catalogTools={catalogTools}
+              activeToolIds={activeToolIds}
+              onLayerTreeOpenChange={handleLayerTreeOpenChange}
+              moveZoneHostRef={mapLayersMoveZoneHostRef}
+              layerTreeDraft={layerTreeDraft}
+              onLayerTreeDraftChange={setLayerTreeDraft}
+              layerTreeTab={layerTreeTab}
+              onLayerTreeTabChange={setLayerTreeTab}
+              presence={
+                presenceResource
+                  ? { resource: presenceResource, data: presence }
+                  : undefined
+              }
+            />
+          </UndoProvider>
         )}
 
         {activeTab === "tools" && (

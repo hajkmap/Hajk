@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import {
   Paper,
   Typography,
@@ -26,7 +26,6 @@ import GridRowRadio from "./components/grid-row-radio";
 import {
   emptyIncludeSelectionModel,
   includeSelectionModel,
-  normalizeRowSelectionModel,
 } from "./row-selection-model";
 
 function AvailableLayersGrid({
@@ -68,7 +67,6 @@ function AvailableLayersGrid({
   const language = useAppStateStore((state) => state.language);
   const isDarkMode = themeMode === "dark";
   const { t } = useTranslation();
-  const userHasInteractedRef = useRef(false);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
@@ -110,31 +108,22 @@ function AvailableLayersGrid({
       ]
     : columns;
 
+  // Until a choice is made here the saved one shows.
   useEffect(() => {
-    if (userHasInteractedRef.current) return;
-    const expectedIds = filteredLayers
+    if (selectGridId !== undefined) return;
+    const savedIds = filteredLayers
       .filter((layer) => selectedLayers.includes(layer?.layer as string))
       .map((layer: GridValidRowModel) => layer.id as string)
       // The grid takes one in single mode.
       .slice(0, singleSelection ? 1 : undefined);
-
-    const normalized = normalizeRowSelectionModel(selectGridId);
-    const currentIdsArray =
-      normalized?.type === "include" ? Array.from(normalized.ids) : [];
-    const currentIds = currentIdsArray.slice().sort().join(",");
-    const expectedIdsStr = expectedIds.slice().sort().join(",");
-
-    if (expectedIds.length > 0 && currentIds !== expectedIdsStr) {
-      setSelectGridId(includeSelectionModel(expectedIds));
-    } else if (expectedIds.length === 0 && currentIdsArray.length > 0) {
-      setSelectGridId(emptyIncludeSelectionModel());
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLayers, filteredLayers, singleSelection]);
-
-  useEffect(() => {
-    userHasInteractedRef.current = false;
-  }, [selectedLayers]);
+    if (savedIds.length > 0) setSelectGridId(includeSelectionModel(savedIds));
+  }, [
+    selectGridId,
+    selectedLayers,
+    filteredLayers,
+    singleSelection,
+    setSelectGridId,
+  ]);
 
   const preSelectedLayers =
     selectedRowObjects?.filter((item) => !selectedLayers.includes(item)) ?? [];
@@ -240,7 +229,6 @@ function AvailableLayersGrid({
             disableRowSelectionExcludeModel
             rowSelectionModel={selectGridId ?? emptyIncludeSelectionModel()}
             onRowSelectionModelChange={(ids) => {
-              userHasInteractedRef.current = true;
               if (onSelectionChange) {
                 onSelectionChange(ids);
               } else {

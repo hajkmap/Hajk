@@ -1,4 +1,4 @@
-import { FormEventHandler } from "react";
+import { FormEventHandler, type Ref } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -19,6 +19,8 @@ interface DialogProps {
   fullScreen?: MuiDialogProps["fullScreen"];
   /** When set, forwarded to `<form noValidate>` (e.g. use with react-hook-form). */
   formNoValidate?: boolean;
+  /** The dialog's own element, for a dialog with an undo stack of its own. */
+  paperRef?: Ref<HTMLDivElement>;
 }
 
 const DialogWrapper = ({
@@ -32,6 +34,7 @@ const DialogWrapper = ({
   maxWidth,
   fullScreen,
   formNoValidate,
+  paperRef,
 }: DialogProps) => (
   <Dialog
     fullWidth={fullWidth}
@@ -39,6 +42,7 @@ const DialogWrapper = ({
     fullScreen={fullScreen}
     open={open}
     onClose={onClose}
+    slotProps={{ paper: { ref: paperRef } }}
   >
     <DialogTitle>{title}</DialogTitle>
 

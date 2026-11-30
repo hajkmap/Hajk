@@ -33,6 +33,7 @@ import { LayersApiResponse } from "../layers";
 import { MapSummary } from "../maps";
 import { fetchCapabilities } from "./requests";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { markSavedHere } from "../saved-here";
 
 const HEALTH_CHECK_CONCURRENCY = 3;
 const HEALTH_CHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -183,6 +184,8 @@ export const useUpdateService = () => {
       data: ServiceUpdateInput;
     }) => updateService(serviceId, data),
     onSuccess: (data, { serviceId }) => {
+      // Before the service shows, so the page knows the save is its own.
+      markSavedHere(`service:${serviceId}`, data.lastSavedDate);
       queryClient.setQueryData(["services", serviceId], data);
       void queryClient.invalidateQueries({ queryKey: ["services"] });
       void queryClient.invalidateQueries({ queryKey: ["serviceByLayerId"] });

@@ -61,6 +61,10 @@ import {
   applyGroupFormValidationErrors,
 } from "./utils/group-errors";
 import UnsavedChangesGuard from "../../components/unsaved-changes-guard";
+import { UndoProvider } from "../../components/undo/undo-context";
+import { useUndoStack } from "../../components/undo/use-undo-stack";
+import { useFormHistory } from "../../components/undo/use-form-history";
+import { isSavedHere } from "../../api/saved-here";
 import LayerTreeEditor, {
   isLayerTreeDraftFor,
   toLayerTreeShadow,
@@ -113,6 +117,10 @@ function GroupSettings() {
     useSaveLayerTree();
   const layerTreeDirty = isLayerTreeDraftFor(layerTreeDraft, "group", groupId);
 
+  const form = useForm<FieldValues>({
+    mode: "onChange",
+    reValidateMode: "onChange",
+  });
   const {
     register,
     handleSubmit,
@@ -121,9 +129,16 @@ function GroupSettings() {
     setError,
     clearErrors,
     formState: { errors, isDirty },
-  } = useForm<FieldValues>({
-    mode: "onChange",
-    reValidateMode: "onChange",
+  } = form;
+
+  // The group's fields and its layer tree share the page's undo stack.
+  const history = useUndoStack({
+    itemKey: groupId,
+    disabled: isSavingLayerTree || updateStatus === "pending",
+  });
+  useFormHistory(form, history, {
+    savedAt: group?.lastSavedDate,
+    savedHere: (at) => isSavedHere(`group:${groupId}`, at),
   });
 
   // Told to the other tabs on this group, and shown in the tree.
@@ -325,6 +340,7 @@ function GroupSettings() {
         lastSavedBy={group?.lastSavedBy}
         lastSavedDate={group?.lastSavedDate}
         isDirty={(isDirty || layerTreeDirty) && availabilityPeriodValid}
+        history={history}
         warning={
           <Box sx={{ mt: 1 }}>
             <Button
@@ -458,17 +474,19 @@ function GroupSettings() {
                 </FormFieldGrid>
               </FormPanel>
               <FormPanel title={t("layerTree.title")}>
-                <LayerTreeEditor
-                  mode="group"
-                  ownerId={group.id}
-                  draft={layerTreeDraft}
-                  onDraftChange={setLayerTreeDraft}
-                  presence={
-                    presenceResource
-                      ? { resource: presenceResource, data: presence }
-                      : undefined
-                  }
-                />
+                <UndoProvider value={history}>
+                  <LayerTreeEditor
+                    mode="group"
+                    ownerId={group.id}
+                    draft={layerTreeDraft}
+                    onDraftChange={setLayerTreeDraft}
+                    presence={
+                      presenceResource
+                        ? { resource: presenceResource, data: presence }
+                        : undefined
+                    }
+                  />
+                </UndoProvider>
               </FormPanel>
             </>
           ) : null}

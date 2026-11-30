@@ -4,6 +4,7 @@ import { Box } from "@mui/material";
 import LayerTreeEditor, {
   previewOptionsFor,
   type LayerTreeDraft,
+  type LayerTreeMapTab,
   type LayerTreePresence,
 } from "../../../components/layer-tree-editor";
 import type { ToolOnMap } from "../../../api/maps";
@@ -26,6 +27,9 @@ interface MapContentPanelProps {
   /** Unsaved edits of the map's layer tree. */
   layerTreeDraft?: LayerTreeDraft | null;
   onLayerTreeDraftChange?: (draft: LayerTreeDraft | null) => void;
+  /** Which of the tree, the background and the draw order is shown. */
+  layerTreeTab?: LayerTreeMapTab;
+  onLayerTreeTabChange?: (tab: LayerTreeMapTab) => void;
   /** Others editing the map's tree. */
   presence?: LayerTreePresence;
 }
@@ -39,6 +43,8 @@ export default function MapContentPanel({
   moveZoneHostRef,
   layerTreeDraft = null,
   onLayerTreeDraftChange,
+  layerTreeTab,
+  onLayerTreeTabChange,
   presence,
 }: MapContentPanelProps) {
   const preview = useMemo(
@@ -74,6 +80,8 @@ export default function MapContentPanel({
         ownerId={mapName}
         draft={layerTreeDraft}
         onDraftChange={onLayerTreeDraftChange}
+        tab={layerTreeTab}
+        onTabChange={onLayerTreeTabChange}
         preview={preview}
         moveZoneHost={moveZoneHost?.isConnected ? moveZoneHost : null}
         presence={presence}

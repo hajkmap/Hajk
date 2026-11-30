@@ -184,8 +184,6 @@ export default function LayerTreeMoveZoneBox({
       }}
       onClick={holdHere}
       aria-label={t("layerTree.moveZone.title")}
-      // Part of the editor, for its Ctrl+Z (see useDraftHistory).
-      data-layer-tree-editor=""
       sx={{
         cursor: holdHere ? "pointer" : undefined,
         width: "100%",

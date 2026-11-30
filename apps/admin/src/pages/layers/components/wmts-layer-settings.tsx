@@ -32,6 +32,8 @@ import {
 import { SettingsSearchField } from "../../../components/form-components/searchable-field";
 import SearchablePanel from "../../../components/form-components/searchable-panel";
 import { serviceRequestUrl } from "../../../lib/service-request-url";
+import { useUndoableState } from "../../../components/undo/use-undoable-state";
+import type { UndoControls } from "../../../components/undo/use-undo-stack";
 import {
   attributionFromCapabilities,
   defaultRequestEncoding,
@@ -59,6 +61,8 @@ interface WmtsLayerSettingsProps {
   serviceUrl: string;
   searchTerm: string;
   allValues: FieldValues | undefined;
+  /** The page's undo stack. */
+  undo: UndoControls;
 }
 
 function capabilitiesRequestUrl(url: string): string {
@@ -83,11 +87,14 @@ export default function WmtsLayerSettings({
   serviceUrl,
   searchTerm,
   allValues,
+  undo,
 }: WmtsLayerSettingsProps) {
   const { t } = useTranslation();
   const search = { searchTerm, allValues };
   const [capabilities, setCapabilities] = useState<WmtsCapabilities | null>(null);
-  const [selectedResource, setSelectedResource] = useState("");
+  // Which of the layer's resources is chosen, undone with the fields it fills.
+  const [selectedResource, chooseResourceIndex, setSelectedResource] =
+    useUndoableState(undo, "wmtsResource", "");
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const didFetch = useRef(false);
@@ -189,15 +196,13 @@ export default function WmtsLayerSettings({
       return;
     }
     const selection = selectionForLayer(capabilities, nextLayerId);
-    for (const [key, value] of Object.entries(selection.patch)) {
-      if (key === "highDpiVariants") {
-        replace((value) ?? []);
-      } else {
-        setWmts(key, value);
-      }
-    }
+    const { highDpiVariants, ...fields } = selection.patch;
+    // The rows first: the fields written after them carry them, so the whole
+    // choice is one step to undo.
+    if (highDpiVariants !== undefined) replace(highDpiVariants);
+    for (const [key, value] of Object.entries(fields)) setWmts(key, value);
     const layer = layerById(capabilities, nextLayerId);
-    setSelectedResource(layer?.resources[0] ? "0" : "");
+    chooseResourceIndex(layer?.resources[0] ? "0" : "");
     fillIfEmpty("name", selection.title);
     fillIfEmpty("metadata.description", selection.abstract);
     fillIfEmpty("legendUrl", selection.legendUrl);
@@ -217,7 +222,7 @@ export default function WmtsLayerSettings({
   };
 
   const chooseResource = (index: string) => {
-    setSelectedResource(index);
+    chooseResourceIndex(index);
     const resources = activeLayer?.resources ?? [];
     const resource = resources[Number(index)];
     if (!resource) return;

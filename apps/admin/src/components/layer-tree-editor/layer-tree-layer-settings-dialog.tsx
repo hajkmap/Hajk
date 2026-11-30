@@ -1,8 +1,10 @@
 import { Button, Checkbox, FormControlLabel } from "@mui/material";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import DialogWrapper from "../flexible-dialog";
+import { useUndoStack } from "../undo/use-undo-stack";
+import { useUndoableState } from "../undo/use-undoable-state";
 import LayerInfoclickButton from "./layer-infoclick-button";
 import {
   asInfoClick,
@@ -37,7 +39,16 @@ export default function LayerTreeLayerSettingsDialog({
   onSave,
 }: LayerTreeLayerSettingsDialogProps) {
   const { t } = useTranslation();
-  const [values, setValues] = useState<LayerSettingsValues>(initial);
+  // The dialog's own undo stack while it is open; OK is one step on the page.
+  // The infoclick templates keep the history of their editor.
+  const paper = useRef<HTMLDivElement>(null);
+  const undo = useUndoStack({ itemKey: layerId, scope: paper });
+  const [visibleAtStart, changeVisibleAtStart] = useUndoableState(
+    undo,
+    "visibleAtStart",
+    initial.visibleAtStart,
+  );
+  const [options, setOptions] = useState(initial.options);
 
   return (
     <DialogWrapper
@@ -49,19 +60,20 @@ export default function LayerTreeLayerSettingsDialog({
       onClose={onClose}
       fullWidth
       maxWidth="sm"
+      paperRef={paper}
       actions={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="contained"
             onClick={() => {
-              const info = asInfoClick(values.options);
-              const rows = sublayerOverridesOf(values.options);
+              const info = asInfoClick(options);
+              const rows = sublayerOverridesOf(options);
               onSave({
                 // Not set here in an exclusive group; it keeps its value.
                 visibleAtStart: exclusive
                   ? initial.visibleAtStart
-                  : values.visibleAtStart,
+                  : visibleAtStart,
                 options:
                   rows.length > 0
                     ? storedInfoClick(info, rows)
@@ -79,14 +91,9 @@ export default function LayerTreeLayerSettingsDialog({
       <FormControlLabel
         control={
           <Checkbox
-            checked={values.visibleAtStart}
+            checked={visibleAtStart}
             disabled={exclusive}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                visibleAtStart: event.target.checked,
-              }))
-            }
+            onChange={(event) => changeVisibleAtStart(event.target.checked)}
           />
         }
         label={t(
@@ -97,21 +104,15 @@ export default function LayerTreeLayerSettingsDialog({
       />
       <LayerInfoclickButton
         layerId={layerId}
-        value={asInfoClick(values.options).definition ?? ""}
+        value={asInfoClick(options).definition ?? ""}
         onChange={(definition) =>
-          setValues((current) => ({
-            ...current,
-            options: storedInfoClick(
-              withDefinition(asInfoClick(current.options), definition),
-            ),
-          }))
+          setOptions((current) =>
+            storedInfoClick(withDefinition(asInfoClick(current), definition)),
+          )
         }
-        sublayerOverrides={sublayerOverridesOf(values.options)}
+        sublayerOverrides={sublayerOverridesOf(options)}
         onSublayerOverridesChange={(rows) =>
-          setValues((current) => ({
-            ...current,
-            options: storedInfoClick(asInfoClick(current.options), rows),
-          }))
+          setOptions((current) => storedInfoClick(asInfoClick(current), rows))
         }
       />
     </DialogWrapper>

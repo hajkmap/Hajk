@@ -50,8 +50,6 @@ export default function LayerTreeEditorWindow({
   return (
     <Box
       ref={measureRef}
-      // Where Ctrl+Z undoes the editor's changes (see useDraftHistory).
-      data-layer-tree-editor=""
       sx={{
         display: "grid",
         gap: { xs: 2, lg: 3 },

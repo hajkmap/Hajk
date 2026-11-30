@@ -57,7 +57,6 @@ import LayerTreeShadowTree, {
 } from "./layer-tree-shadow-tree";
 import LayerTreeToolbar from "./layer-tree-toolbar";
 import { useItemDetails, type LayerTreeItemDetails } from "./use-item-details";
-import type { LayerTreeHistoryControls } from "./use-draft-history";
 import { useOpenGroups } from "./use-open-groups";
 import {
   useTreeClickPlace,
@@ -94,8 +93,6 @@ interface LayerTreePanelProps {
   };
   /** Map mode: click and place, instead of dragging, when it is on. */
   clickPlace?: PanelClickPlace;
-  /** Undo and redo, shown in the toolbar. */
-  history?: LayerTreeHistoryControls;
   /**
    * Someone else's tree, unsaved or saved after the draft began, shown in the
    * tree's place; nothing can be changed meanwhile.
@@ -118,7 +115,6 @@ export default function LayerTreePanel({
   showSearch = true,
   moveZone,
   clickPlace,
-  history,
   shadow,
 }: LayerTreePanelProps) {
   const { t } = useTranslation();
@@ -513,7 +509,6 @@ export default function LayerTreePanel({
       canExpand={expandableIds.length > 0 && !found && !shadow}
       onToggleAll={() => setOpen(allExpanded ? [] : expandableIds)}
       disabled={isSaving || shadow !== undefined}
-      history={history}
     />
   );
 

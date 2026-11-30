@@ -24,6 +24,9 @@ import RenderTool from "./renderers/render-tool";
 import { withToolOptionDefaults } from "./renderers/tool-option-defaults";
 import UsedInMapsPanel from "../../components/used-in-maps-panel";
 import { useForm, FieldValues } from "react-hook-form";
+import { useUndoStack } from "../../components/undo/use-undo-stack";
+import { useFormHistory } from "../../components/undo/use-form-history";
+import { isSavedHere } from "../../api/saved-here";
 
 const TOOL_PAGE_TABS = [
   { key: "settings", labelKey: "common.settings", icon: <SettingsIcon /> },
@@ -47,15 +50,27 @@ export default function ToolSettings() {
 
   const tool = (tools ?? []).find((t) => String(t.id) === toolId);
 
+  const form = useForm<FieldValues>({
+    mode: "onChange",
+    reValidateMode: "onChange",
+  });
   const {
     control,
     handleSubmit,
     reset,
     setValue,
     formState: { isDirty },
-  } = useForm<FieldValues>({
-    mode: "onChange",
-    reValidateMode: "onChange",
+  } = form;
+
+  const history = useUndoStack({
+    itemKey: toolId,
+    place: activeTab,
+    onReveal: (tab) => setSearchParams({ tab }, { replace: true }),
+    disabled: updateToolMutation.isPending,
+  });
+  useFormHistory(form, history, {
+    savedAt: tool?.lastSavedDate,
+    savedHere: (at) => isSavedHere(`tool:${toolId}`, at),
   });
 
   // Reset form with tool data when it loads
@@ -172,6 +187,7 @@ export default function ToolSettings() {
         lastSavedBy={tool?.lastSavedBy}
         lastSavedDate={tool?.lastSavedDate}
         isDirty={isDirty}
+        history={history}
       >
         {loading ? (
           <Typography variant="h6">{t("common.loading")}</Typography>

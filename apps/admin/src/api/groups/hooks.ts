@@ -17,6 +17,7 @@ import {
 } from "./requests";
 import { Group, GroupCreateInput, UpdateGroupVariables } from "./types";
 import { Map } from "../maps";
+import { markSavedHere } from "../saved-here";
 
 export const useGroups = (): UseQueryResult<Group[]> => {
   return useQuery({
@@ -79,6 +80,8 @@ export const useUpdateGroup = (): UseMutationResult<
   return useMutation<Group, Error, UpdateGroupVariables>({
     mutationFn: ({ groupId, data }) => updateGroup(groupId, data),
     onSuccess: (data, { groupId }) => {
+      // Before the group shows, so the page knows the save is its own.
+      markSavedHere(`group:${groupId}`, data.lastSavedDate);
       queryClient.setQueryData<Group>(["groups", groupId], data);
       void queryClient.invalidateQueries({ queryKey: ["groups"] });
       void queryClient.invalidateQueries({

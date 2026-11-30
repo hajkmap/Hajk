@@ -154,3 +154,28 @@ export function buildLayerSettingsFormValues(
     },
   };
 }
+
+/**
+ * Where the infoclick templates are in the form: the layer's own and one per
+ * sublayer. Their editor keeps a history of its own.
+ */
+export function infoClickTemplatePaths(values: FieldValues): string[][] {
+  const settings = values.infoClickSettings as
+    | { options?: unknown }
+    | undefined;
+  const sublayers =
+    settings?.options &&
+    typeof settings.options === "object" &&
+    !Array.isArray(settings.options)
+      ? Object.keys(settings.options)
+      : [];
+  return [
+    ["infoClickSettings", "definition"],
+    ...sublayers.map((name) => [
+      "infoClickSettings",
+      "options",
+      name,
+      "definition",
+    ]),
+  ];
+}

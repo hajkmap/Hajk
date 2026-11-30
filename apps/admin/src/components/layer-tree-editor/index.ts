@@ -4,6 +4,7 @@ export { default as LayerTreeItemTooltip } from "./layer-tree-item-tooltip";
 export { isLayerTreeDraftFor } from "./layer-tree-model";
 export { toLayerTreeShadow } from "./layer-tree-shadow";
 export type { LayerTreeDraft } from "./layer-tree-model";
+export type { LayerTreeMapTab } from "./layer-tree-preview-frame";
 export { previewOptionsFor } from "./layer-tree-preview-options";
 export { useGroupContents } from "./use-group-contents";
 export { useItemDetails } from "./use-item-details";

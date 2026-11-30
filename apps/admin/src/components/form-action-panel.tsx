@@ -4,6 +4,8 @@ import CircularProgress from "../components/progress/circular-progress";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useUser } from "../api/users";
+import UndoButtons from "./undo/undo-buttons";
+import type { UndoControls } from "./undo/use-undo-stack";
 
 // This custom component will replace the save/delete panel-buttons on all the forms
 
@@ -24,6 +26,8 @@ interface FormActionProps {
   warning?: React.ReactNode;
   /** Optional content rendered below the action buttons in the sticky sidebar. */
   sidebarExtra?: React.ReactNode;
+  /** The page's undo stack; shows Ångra and Gör om under Spara. */
+  history?: UndoControls;
 }
 
 function AuditRow({ name, text }: { name: string; text: string }) {
@@ -69,6 +73,7 @@ const FormActionPanel: React.FC<FormActionProps> = ({
   isDirty,
   warning,
   sidebarExtra,
+  history,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -135,6 +140,12 @@ const FormActionPanel: React.FC<FormActionProps> = ({
             saveButtonText || t("common.dialog.saveBtn")
           )}
         </Button>
+        {history && (
+          <UndoButtons
+            history={history}
+            disabled={updateStatus === "pending"}
+          />
+        )}
         <Button
           onClick={(e) => {
             e.preventDefault();

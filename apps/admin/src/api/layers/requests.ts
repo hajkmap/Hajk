@@ -232,7 +232,7 @@ export const createLayer = async (
 export const updateLayer = async (
   layerId: string,
   data: Partial<LayerUpdateInput>,
-): Promise<LayerUpdateInput> => {
+): Promise<Layer> => {
   const internalApiClient = getApiClient();
   const layerKind: LayerKind = data.layerKind ?? "display";
   const body = { ...data, layerKind };
@@ -244,7 +244,7 @@ export const updateLayer = async (
     if (!response.data) {
       throw new Error("No layer data found");
     }
-    return response.data as LayerUpdateInput;
+    return response.data;
   } catch (error) {
     const axiosError = error as InternalApiError;
     if (axiosError.response) {

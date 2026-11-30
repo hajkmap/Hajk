@@ -377,10 +377,10 @@ export const createService = async (
 export const updateService = async (
   serviceId: string,
   data: Partial<ServiceUpdateInput>,
-): Promise<ServiceUpdateInput> => {
+): Promise<Service> => {
   const internalApiClient = getApiClient();
   try {
-    const response = await internalApiClient.patch<ServiceUpdateInput>(
+    const response = await internalApiClient.patch<Service>(
       `/services/${serviceId}`,
       data,
     );

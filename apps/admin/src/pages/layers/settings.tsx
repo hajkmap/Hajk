@@ -34,6 +34,7 @@ import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import { GridRowId } from "@mui/x-data-grid";
 import type { GridRowSelectionModel } from "@mui/x-data-grid";
 import {
+  includeSelectionModel,
   isGridRowSelected,
   normalizeRowSelectionModel,
 } from "./row-selection-model";
@@ -53,6 +54,10 @@ import {
 } from "../../api/layers";
 import { SquareSpinnerComponent } from "../../components/progress/square-progress";
 import FormActionPanel from "../../components/form-action-panel";
+import { useUndoStack } from "../../components/undo/use-undo-stack";
+import { useUndoSource } from "../../components/undo/use-undo-source";
+import { useFormHistory } from "../../components/undo/use-form-history";
+import { isSavedHere } from "../../api/saved-here";
 import { toast } from "react-toastify";
 import {
   useServices,
@@ -91,13 +96,9 @@ import {
   wmtsStoredFromForm,
 } from "./components/wmts-fields";
 import EditingLayerSettings from "./components/editing-layer-settings";
-import {
-  defaultEditingOptions,
-  editingOptionsFrom,
-} from "./types/editing-layer";
+import { editingOptionsFrom } from "./types/editing-layer";
 import DialogWrapper from "../../components/flexible-dialog";
 import type { EditableFieldConfig } from "./types/editing-layer";
-import type { EditingOptions } from "./types/editing-layer";
 import { buildLayerUpdatePayload } from "../../api/layers/build-layer-payload";
 import {
   getLayerCategoryFromPathname,
@@ -107,6 +108,7 @@ import {
 } from "./layer-category";
 import {
   buildLayerSettingsFormValues,
+  infoClickTemplatePaths,
   resolveGeometryFieldFromPayload,
 } from "./layer-settings-form-values";
 import {
@@ -161,6 +163,8 @@ const ALL_SETTINGS_TABS: {
     icon: <ManageSearchIcon />,
   },
 ];
+
+const CHOSEN_LAYERS = "chosenLayers";
 
 const withTab = (tab: LayerSettingsTab) => (prev: URLSearchParams) => {
   const next = new URLSearchParams(prev);
@@ -315,15 +319,6 @@ export default function LayerSettings() {
     { pxRatio: 0, dpi: 90 },
     { pxRatio: 2, dpi: 180 },
   ]);
-  const [editingOptions, setEditingOptions] = useState<EditingOptions>(
-    defaultEditingOptions(),
-  );
-  const [editingEditableFields, setEditingEditableFields] = useState<
-    EditableFieldConfig[]
-  >([]);
-  const [editingNonEditableFields, setEditingNonEditableFields] = useState<
-    EditableFieldConfig[]
-  >([]);
   const {
     layers: getCapLayers,
     styles: getCapStyles,
@@ -382,42 +377,22 @@ export default function LayerSettings() {
   const showWmsDisplayOptions =
     settingsVisibility.showDisplayRequestOptions && !isVectorLayer && !isWmtsLayer;
 
-  const layerEditingDefaults = useMemo(() => {
-    if (!layer) return null;
-    const opts =
-      layer.options &&
-      typeof layer.options === "object" &&
-      !Array.isArray(layer.options)
-        ? layer.options
-        : {};
-    return {
-      options: editingOptionsFrom(opts),
-      editableFields: Array.isArray(opts.editableFields)
-        ? (opts.editableFields as EditableFieldConfig[])
-        : [],
-      nonEditableFields: Array.isArray(opts.nonEditableFields)
-        ? (opts.nonEditableFields as EditableFieldConfig[])
-        : [],
-    };
-  }, [layer]);
+  // The fields and the chosen layers share one undo stack. Undo puts a step
+  // back on the tab where it was made.
+  const history = useUndoStack({
+    itemKey: layer ? `${layer.id}:${roleOnLayer?.roleId ?? ""}` : undefined,
+    place: activeTab,
+    onReveal: (tab) => setActiveTab(tab as LayerSettingsTab),
+    disabled: updateStatus === "pending",
+  });
 
-  const layerFormSyncKey = layer
-    ? `${layer.id}:${roleOnLayer?.roleId ?? ""}`
-    : null;
-
-  const [syncedLayerFormKey, setSyncedLayerFormKey] = useState<string | null>(
-    null,
-  );
-
-  if (layerFormSyncKey !== syncedLayerFormKey) {
-    setSyncedLayerFormKey(layerFormSyncKey);
-    if (layerEditingDefaults) {
-      setEditingOptions(layerEditingDefaults.options);
-      setEditingEditableFields(layerEditingDefaults.editableFields);
-      setEditingNonEditableFields(layerEditingDefaults.nonEditableFields);
-    }
-  }
-
+  const form = useForm<FieldValues>({
+    mode: "onChange",
+    reValidateMode: "onChange",
+    // A save puts the saved layer in the cache, so this also resets the
+    // form to what was saved.
+    values: layerFormBaseline ?? undefined,
+  });
   const {
     register,
     handleSubmit,
@@ -425,13 +400,35 @@ export default function LayerSettings() {
     setValue,
     getValues,
     formState: { errors, isDirty },
-  } = useForm<FieldValues>({
-    mode: "onChange",
-    reValidateMode: "onChange",
-    // A save puts the saved layer in the cache, so this also resets the
-    // form to what was saved.
-    values: layerFormBaseline ?? undefined,
+  } = form;
+  useFormHistory(form, history, {
+    savedAt: layer?.lastSavedDate,
+    savedHere: (at) => isSavedHere(`layer:${layer?.id}`, at),
+    outside: infoClickTemplatePaths,
   });
+
+  // The editing tab shows what the form holds.
+  const watchedOptions = useWatch({ control, name: "options" }) as
+    | Record<string, unknown>
+    | undefined;
+  const editingOptions = useMemo(
+    () => editingOptionsFrom(watchedOptions),
+    [watchedOptions],
+  );
+  const editingEditableFields = useMemo(
+    () =>
+      Array.isArray(watchedOptions?.editableFields)
+        ? (watchedOptions.editableFields as EditableFieldConfig[])
+        : [],
+    [watchedOptions],
+  );
+  const editingNonEditableFields = useMemo(
+    () =>
+      Array.isArray(watchedOptions?.nonEditableFields)
+        ? (watchedOptions.nonEditableFields as EditableFieldConfig[])
+        : [],
+    [watchedOptions],
+  );
 
   const watchRoleIdInput = useWatch({ control, name: "roleId" }) as
     | string
@@ -525,16 +522,56 @@ export default function LayerSettings() {
     [selectedRowsData],
   );
 
-  useEffect(() => {
+  // Editing and search use one feature type. A WMTS layer and a vector
+  // display layer do too; other display services can combine layers.
+  const singleLayerChoice =
+    layerCategory === "editing" ||
+    isSearchLayer ||
+    isWmtsLayer ||
+    (layerCategory === "display" && isVectorLayer);
+
+  // The saved choice as rows of the grid: what shows until one is made here.
+  const savedSelection = useMemo(
+    () =>
+      includeSelectionModel(
+        (getCapLayers ?? [])
+          .flatMap((name, index) =>
+            (layer?.selectedLayers ?? []).includes(name) ? [index] : [],
+          )
+          .slice(0, singleLayerChoice ? 1 : undefined),
+      ),
+    [getCapLayers, layer?.selectedLayers, singleLayerChoice],
+  );
+  // A newly saved choice takes the place of the one made here.
+  const savedLayersKey = (layer?.selectedLayers ?? []).join("\n");
+  const [shownLayersKey, setShownLayersKey] = useState(savedLayersKey);
+  if (savedLayersKey !== shownLayersKey) {
+    setShownLayersKey(savedLayersKey);
+    setSelectGridId(undefined);
+  }
+
+  // The chosen layers in the undo stack: whole, also before they are touched.
+  useUndoSource<GridRowSelectionModel>(history, CHOSEN_LAYERS, {
+    capture: () => selectGridId ?? savedSelection,
+    apply: setSelectGridId,
+  });
+
+  /** A choice made in the grid, as a step to undo. */
+  const changeChosenLayers = (model: GridRowSelectionModel) => {
+    history.record(CHOSEN_LAYERS, selectGridId ?? savedSelection);
+    setSelectGridId(model);
     if (!isWmtsLayer) return;
-    const picked = (selectedRowObjects ?? []).find((name) => name.length > 0);
-    if (!picked) return;
-    const current = String(getValues("options.wmts.layer") ?? "");
-    if (current === picked) return;
+    // A WMTS layer shows the layer chosen here, so it follows in the same step.
+    const picked = [...(normalizeRowSelectionModel(model)?.ids ?? [])]
+      .map((id) => getCapLayers[Number(id)] ?? "")
+      .find((name) => name.length > 0);
+    if (!picked || String(getValues("options.wmts.layer") ?? "") === picked) {
+      return;
+    }
     setValue("options.wmts.layer", picked, {
       shouldDirty: picked !== (layer?.selectedLayers?.[0] ?? ""),
     });
-  }, [isWmtsLayer, selectedRowObjects, getValues, setValue, layer?.selectedLayers]);
+  };
 
   const infoboxTypeNames = useMemo(() => {
     const selected = (selectedRowObjects ?? []).filter(Boolean);
@@ -819,6 +856,7 @@ export default function LayerSettings() {
         lastSavedBy={layer?.lastSavedBy}
         lastSavedDate={layer?.lastSavedDate}
         isDirty={(isDirty || selectedLayersDirty) && availabilityPeriodValid}
+        history={history}
         warning={
           <Box sx={{ mt: 1 }}>
             <Button
@@ -1391,6 +1429,7 @@ export default function LayerSettings() {
                 serviceUrl={service?.url ?? ""}
                 searchTerm={settingsSearchTerm}
                 allValues={showSettingsSearchUi ? getValues() : undefined}
+                undo={history}
               />
             )}
             {isVectorLayer && (
@@ -3042,7 +3081,6 @@ export default function LayerSettings() {
                       }
                       options={editingOptions}
                       onOptionsChange={(options) => {
-                        setEditingOptions(options);
                         Object.entries(options).forEach(([key, value]) => {
                           setValue(`options.${key}`, value, {
                             shouldDirty: true,
@@ -3052,8 +3090,6 @@ export default function LayerSettings() {
                       savedEditableFields={editingEditableFields}
                       savedNonEditableFields={editingNonEditableFields}
                       onFieldsChange={(editable, nonEditable) => {
-                        setEditingEditableFields(editable);
-                        setEditingNonEditableFields(nonEditable);
                         setValue("options.editableFields", editable, {
                           shouldDirty: true,
                         });
@@ -3081,18 +3117,12 @@ export default function LayerSettings() {
                 filteredLayers={filteredLayers}
                 setSearchTerm={setSearchTerm}
                 setSelectGridId={setSelectGridId}
+                onSelectionChange={changeChosenLayers}
                 searchTerm={searchTerm}
                 selectGridId={selectGridId}
                 selectedRowObjects={selectedRowObjects}
                 onLayerClick={handleLayerClick}
-                // Editing and search use one feature type. A vector display
-                // layer does too; other display services can combine layers.
-                singleSelection={
-                  layerCategory === "editing" ||
-                  isSearchLayer ||
-                  isWmtsLayer ||
-                  (layerCategory === "display" && isVectorLayer)
-                }
+                singleSelection={singleLayerChoice}
               />
             </Box>
           )}

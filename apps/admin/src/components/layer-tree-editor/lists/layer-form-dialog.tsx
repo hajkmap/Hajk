@@ -8,9 +8,11 @@ import {
   FormControlLabel,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useUndoStack } from "../../undo/use-undo-stack";
+import { useUndoableState } from "../../undo/use-undoable-state";
 import LayerInfoclickButton from "../layer-infoclick-button";
 import { DEFAULT_LAYER_DISPLAY_SETTINGS, type LayerFormValues } from "./types";
 
@@ -30,6 +32,8 @@ interface LayerFormDialogBodyProps {
   layerName: string;
   initialValues?: LayerFormValues;
   disableVisibleAtStart?: boolean;
+  /** The dialog's own element, where its undo stack takes the keys. */
+  paperRef: RefObject<HTMLDivElement | null>;
   onClose: () => void;
   onSubmit: (values: LayerFormValues) => void;
 }
@@ -39,20 +43,28 @@ function LayerFormDialogBody({
   layerName,
   initialValues,
   disableVisibleAtStart = false,
+  paperRef,
   onClose,
   onSubmit,
 }: LayerFormDialogBodyProps) {
   const { t } = useTranslation();
-  const [values, setValues] = useState<LayerFormValues>(
-    initialValues ?? DEFAULT_LAYER_DISPLAY_SETTINGS,
+  const initial = initialValues ?? DEFAULT_LAYER_DISPLAY_SETTINGS;
+  // The dialog's own undo stack while it is open; OK is one step on the page.
+  // The infoclick template keeps the history of its editor.
+  const undo = useUndoStack({ itemKey: layerId, scope: paperRef });
+  const [layerVisibleAtStart, changeLayerVisibleAtStart] = useUndoableState(
+    undo,
+    "layerVisibleAtStart",
+    initial.layerVisibleAtStart,
   );
+  const [layerInfoBox, setLayerInfoBox] = useState(initial.layerInfoBox);
 
   const handleSubmit = () => {
     onSubmit({
       layerVisibleAtStart: disableVisibleAtStart
         ? (initialValues?.layerVisibleAtStart ?? false)
-        : values.layerVisibleAtStart,
-      layerInfoBox: values.layerInfoBox.trim(),
+        : layerVisibleAtStart,
+      layerInfoBox: layerInfoBox.trim(),
     });
   };
 
@@ -70,15 +82,12 @@ function LayerFormDialogBody({
               checked={
                 disableVisibleAtStart
                   ? (initialValues?.layerVisibleAtStart ?? false)
-                  : values.layerVisibleAtStart
+                  : layerVisibleAtStart
               }
               disabled={disableVisibleAtStart}
-              onChange={(event) => {
-                setValues((current) => ({
-                  ...current,
-                  layerVisibleAtStart: event.target.checked,
-                }));
-              }}
+              onChange={(event) =>
+                changeLayerVisibleAtStart(event.target.checked)
+              }
             />
           }
           label={t("map.layerVisibleAtStart")}
@@ -86,10 +95,8 @@ function LayerFormDialogBody({
 
         <LayerInfoclickButton
           layerId={layerId}
-          value={values.layerInfoBox}
-          onChange={(layerInfoBox) => {
-            setValues((current) => ({ ...current, layerInfoBox }));
-          }}
+          value={layerInfoBox}
+          onChange={setLayerInfoBox}
         />
       </DialogContent>
       <DialogActions>
@@ -111,12 +118,19 @@ export default function LayerFormDialog({
   onClose,
   onSubmit,
 }: LayerFormDialogProps) {
+  const paper = useRef<HTMLDivElement>(null);
   const formKey = initialValues
     ? `${layerName}-${JSON.stringify(initialValues)}-${disableVisibleAtStart}`
     : layerName;
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="sm"
+      slotProps={{ paper: { ref: paper } }}
+    >
       {open ? (
         <LayerFormDialogBody
           key={formKey}
@@ -124,6 +138,7 @@ export default function LayerFormDialog({
           layerName={layerName}
           initialValues={initialValues}
           disableVisibleAtStart={disableVisibleAtStart}
+          paperRef={paper}
           onClose={onClose}
           onSubmit={onSubmit}
         />

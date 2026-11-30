@@ -292,28 +292,30 @@ export default function MapSettingsForm({
   ).length;
   const [projectionsDialogOpen, setProjectionsDialogOpen] = useState(false);
   const usesZoomFields = usesZoomLevelFields(mainProjectionCode ?? "");
-  const previousUsesZoomFields = useRef(usesZoomFields);
   const { data: projections } = useProjectionsWithUsage();
 
-  useEffect(() => {
-    if (previousUsesZoomFields.current === usesZoomFields) return;
-    previousUsesZoomFields.current = usesZoomFields;
-    if (!savedValues) return;
+  /**
+   * Written with the choice of main projection, when it moves between the
+   * zoom-level and scale groups, so the two are undone together.
+   */
+  const writeProjectionGroupOptions = (code: string) => {
+    const nextUsesZoomFields = usesZoomLevelFields(code);
+    if (nextUsesZoomFields === usesZoomFields || !savedValues) return;
     const saved = savedValues as {
       projection: { code: string };
       options: Record<string, unknown>;
     };
     const options = optionsForProjectionGroupChange({
-      usesZoomFields,
+      usesZoomFields: nextUsesZoomFields,
       savedUsesZoomFields: usesZoomLevelFields(saved.projection.code),
       savedOptions: saved.options,
-      extent: projections?.find(({ code }) => code === mainProjectionCode)
+      extent: projections?.find((projection) => projection.code === code)
         ?.extent,
     });
     for (const [key, value] of Object.entries(options ?? {})) {
       setValue(`options.${key}`, value, { shouldDirty: true });
     }
-  }, [mainProjectionCode, projections, savedValues, setValue, usesZoomFields]);
+  };
 
   useEffect(() => {
     if (!highlightField || highlightTick === 0) return;
@@ -578,6 +580,12 @@ export default function MapSettingsForm({
                               helpKey="map.projectionHelp"
                               {...field}
                               value={(field.value as string) ?? ""}
+                              onChange={(event) => {
+                                field.onChange(event);
+                                writeProjectionGroupOptions(
+                                  String(event.target.value),
+                                );
+                              }}
                             >
                               {getMainProjectionChoices(
                                 linkedProjections,

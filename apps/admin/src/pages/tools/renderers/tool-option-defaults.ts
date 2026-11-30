@@ -42,6 +42,11 @@ export const coordinatesDefaults: Record<string, unknown> = {
   transformations: [],
 };
 
+// CoordinatesModel.js's own fallback for a transformation that has none.
+const coordinatesTransformationDefaults: Record<string, unknown> = {
+  precision: 3,
+};
+
 // Command palette opens from the keyboard. target and index are not a placement.
 export const commandpaletteDefaults: Record<string, unknown> = {};
 
@@ -400,6 +405,14 @@ const toolOptionDefaults: Record<string, Record<string, unknown>> = {
   collector: collectorDefaults,
 };
 
+// Per-type defaults for each row of a list option.
+const toolOptionRowDefaults: Record<
+  string,
+  Record<string, Record<string, unknown>>
+> = {
+  coordinates: { transformations: coordinatesTransformationDefaults },
+};
+
 export const getToolOptionDefaults = (
   type: string | undefined,
 ): Record<string, unknown> =>
@@ -412,17 +425,32 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  * Saved options on top of the type's defaults. Nested option objects (e.g.
  * documenthandler's tableOfContents) are merged one level deep, so a saved
  * object missing some keys still gets a concrete isDirty baseline for them.
+ * The rows of a list option get their row defaults the same way. Every tool
+ * has the title field (ToolNameField), so the title always has a baseline.
  */
 export const withToolOptionDefaults = (
   type: string | undefined,
   options: Record<string, unknown> | undefined,
 ): Record<string, unknown> => {
   const defaults = getToolOptionDefaults(type);
-  const merged: Record<string, unknown> = { ...defaults, ...options };
+  const merged: Record<string, unknown> = {
+    title: "",
+    ...defaults,
+    ...options,
+  };
   for (const [key, value] of Object.entries(defaults)) {
     const saved = options?.[key];
     if (isPlainObject(value) && isPlainObject(saved)) {
       merged[key] = { ...value, ...saved };
+    }
+  }
+  const rowDefaults = (type ? toolOptionRowDefaults[type] : undefined) ?? {};
+  for (const [key, value] of Object.entries(rowDefaults)) {
+    const rows = merged[key];
+    if (Array.isArray(rows)) {
+      merged[key] = rows.map((row: unknown) =>
+        isPlainObject(row) ? { ...value, ...row } : row,
+      );
     }
   }
   return merged;
