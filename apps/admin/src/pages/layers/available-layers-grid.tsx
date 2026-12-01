@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Paper,
   Typography,
@@ -36,10 +36,8 @@ function AvailableLayersGrid({
   getCapLayers,
   selectedLayers,
   filteredLayers,
-  setSearchTerm,
   setSelectGridId,
   onSelectionChange,
-  searchTerm,
   selectGridId,
   selectedRowObjects,
   singleSelection = false,
@@ -52,10 +50,8 @@ function AvailableLayersGrid({
   getCapLayers: string[];
   selectedLayers: string[];
   filteredLayers: GridValidRowModel[];
-  setSearchTerm: (term: string) => void;
   setSelectGridId: (ids: GridRowSelectionModel) => void;
   onSelectionChange?: (ids: GridRowSelectionModel) => void;
-  searchTerm: string;
   selectGridId?: GridRowSelectionModel;
   selectedRowObjects?: string[];
   /** One layer at most: ticking one unticks the other. */
@@ -65,12 +61,17 @@ function AvailableLayersGrid({
   const language = useAppStateStore((state) => state.language);
   const isDarkMode = themeMode === "dark";
   const { t } = useTranslation();
+  const [searchTerm, setSearchTerm] = useState("");
+  // The grid follows this, so a keystroke updates the field and not the rows.
+  const deferredSearch = useDeferredValue(searchTerm);
 
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(event.target.value);
-  };
+  const visibleLayers = useMemo(
+    () => rowsMatchingSearch(filteredLayers, deferredSearch),
+    [filteredLayers, deferredSearch],
+  );
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef[] = useMemo(
+    () => [
     {
       field: "layer",
       headerName: t("common.layerName"),
@@ -97,14 +98,34 @@ function AvailableLayersGrid({
     },
     { field: "infoClick", headerName: t("common.infoclick"), flex: 0.3 },
     { field: "publications", headerName: t("common.publications"), flex: 0.5 },
-  ];
+  ],
+    [t],
+  );
   // With one layer to choose, its column has radio buttons and no "all".
-  const gridColumns = singleSelection
-    ? [
-        { ...GRID_CHECKBOX_SELECTION_COL_DEF, renderHeader: () => null },
-        ...columns,
-      ]
-    : columns;
+  const gridColumns = useMemo(
+    () =>
+      singleSelection
+        ? [
+            { ...GRID_CHECKBOX_SELECTION_COL_DEF, renderHeader: () => null },
+            ...columns,
+          ]
+        : columns,
+    [columns, singleSelection],
+  );
+  const rowSlots = useMemo(
+    () => (singleSelection ? { rowCheckbox: GridRowRadio } : undefined),
+    [singleSelection],
+  );
+  const handleSelectionChange = useCallback(
+    (ids: GridRowSelectionModel) => {
+      if (onSelectionChange) {
+        onSelectionChange(ids);
+      } else {
+        setSelectGridId(ids);
+      }
+    },
+    [onSelectionChange, setSelectGridId],
+  );
 
   // Until a choice is made here the saved one shows.
   useEffect(() => {
@@ -177,7 +198,7 @@ function AvailableLayersGrid({
             label={t("layers.searchTitle")}
             variant="outlined"
             value={searchTerm}
-            onChange={handleSearchChange}
+            onChange={(event) => setSearchTerm(event.target.value)}
             slotProps={{
               input: {
                 endAdornment: <SearchIcon />,
@@ -193,54 +214,100 @@ function AvailableLayersGrid({
                 isDarkMode={isDarkMode}
               />
             )}
-          <DataGrid
-            sx={{
-              maxWidth: "100%",
-              mb: 2,
-              mt: 1,
-              height: 400,
-              backgroundColor: isDarkMode ? "#3b3b3b" : "#fbfbfb",
-            }}
-            rows={filteredLayers}
+          <LayerRows
+            rows={visibleLayers}
             columns={gridColumns}
-            initialState={{
-              pagination: {
-                paginationModel: {
-                  pageSize: 10,
-                },
-              },
-            }}
-            slotProps={{
-              loadingOverlay: {
-                variant: "skeleton",
-                noRowsVariant: "skeleton",
-              },
-            }}
-            hideFooter={filteredLayers.length <= 10}
-            pageSizeOptions={[10, 25, 50, 100]}
-            pagination
+            isDarkMode={isDarkMode}
             loading={isLoading}
             localeText={
               language === "sv" ? GRID_SWEDISH_LOCALE_TEXT : undefined
             }
-            disableRowSelectionExcludeModel
-            rowSelectionModel={selectGridId ?? emptyIncludeSelectionModel()}
-            onRowSelectionModelChange={(ids) => {
-              if (onSelectionChange) {
-                onSelectionChange(ids);
-              } else {
-                setSelectGridId(ids);
-              }
-            }}
-            checkboxSelection
-            disableMultipleRowSelection={singleSelection}
-            slots={singleSelection ? { rowCheckbox: GridRowRadio } : undefined}
-            disableRowSelectionOnClick
+            rowSelectionModel={selectGridId ?? EMPTY_SELECTION}
+            onRowSelectionModelChange={handleSelectionChange}
+            singleSelection={singleSelection}
+            slots={rowSlots}
           />
         </>
       )}
     </Paper>
   );
 }
+
+const GRID_INITIAL_STATE = {
+  pagination: { paginationModel: { pageSize: 10 } },
+};
+const GRID_PAGE_SIZES = [10, 25, 50, 100];
+const EMPTY_SELECTION = emptyIncludeSelectionModel();
+
+/** Selected names stay listed; the rest have to match the search text. */
+function rowsMatchingSearch(layers: GridValidRowModel[], term: string) {
+  const needle = term.trim().toLowerCase();
+  if (!needle) return layers;
+  const matches = (name: unknown) =>
+    String(name ?? "").toLowerCase().includes(needle);
+  return layers
+    .filter((layer) => layer.selected || matches(layer.layer))
+    .sort((a, b) => {
+      const aMatches = matches(a.layer);
+      const bMatches = matches(b.layer);
+      if (aMatches === bMatches) return 0;
+      return aMatches ? -1 : 1;
+    });
+}
+
+const LayerRows = memo(function LayerRows({
+  rows,
+  columns,
+  isDarkMode,
+  loading,
+  localeText,
+  rowSelectionModel,
+  onRowSelectionModelChange,
+  singleSelection,
+  slots,
+}: {
+  rows: GridValidRowModel[];
+  columns: GridColDef[];
+  isDarkMode: boolean;
+  loading: boolean;
+  localeText: typeof GRID_SWEDISH_LOCALE_TEXT | undefined;
+  rowSelectionModel: GridRowSelectionModel;
+  onRowSelectionModelChange: (ids: GridRowSelectionModel) => void;
+  singleSelection: boolean;
+  slots: { rowCheckbox: typeof GridRowRadio } | undefined;
+}) {
+  return (
+    <DataGrid
+      sx={{
+        maxWidth: "100%",
+        mb: 2,
+        mt: 1,
+        height: 400,
+        backgroundColor: isDarkMode ? "#3b3b3b" : "#fbfbfb",
+      }}
+      rows={rows}
+      columns={columns}
+      initialState={GRID_INITIAL_STATE}
+      slotProps={{
+        loadingOverlay: {
+          variant: "skeleton",
+          noRowsVariant: "skeleton",
+        },
+      }}
+      hideFooter={rows.length <= 10}
+      pageSizeOptions={GRID_PAGE_SIZES}
+      pagination
+      loading={loading}
+      localeText={localeText}
+      disableRowSelectionExcludeModel
+      rowSelectionModel={rowSelectionModel}
+      onRowSelectionModelChange={onRowSelectionModelChange}
+      checkboxSelection
+      disableMultipleRowSelection={singleSelection}
+      slots={slots}
+      disableRowSelectionOnClick
+    />
+  );
+});
 
 export default AvailableLayersGrid;

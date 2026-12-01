@@ -310,7 +310,6 @@ export default function LayerSettings() {
   // Filtering happens in the DOM (see SettingsSearchBox), so the form never
   // re-renders as the user types.
   const settingsSearchTerm = "";
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectGridId, setSelectGridId] = useState<GridRowSelectionModel>();
   const [useCustomDpiList, setUseCustomDpiList] = useState<boolean>(false);
   const [customDpiList, setCustomDpiList] = useState<
@@ -473,36 +472,17 @@ export default function LayerSettings() {
   const filteredLayers = useMemo(() => {
     if (!getCapLayers) return [];
 
-    const searchAndSelectedFilteredLayers = getCapLayers
-      .map((layer, index) => {
-        const isSelected = isGridRowSelected(index, normalizedSelection);
-        return {
-          id: index,
-          layer,
-          infoClick: "",
-          publications: "",
-          selected: isSelected,
-        };
-      })
-      .filter(
-        (layer) =>
-          layer?.selected || // Disable lint here since ?? is messing with the data-grid search logic
-          layer.layer.toLowerCase().includes(searchTerm.toLowerCase()),
-      )
-      .sort((a, b) => {
-        const aMatches = a.layer
-          .toLowerCase()
-          .includes(searchTerm.toLowerCase());
-        const bMatches = b.layer
-          .toLowerCase()
-          .includes(searchTerm.toLowerCase());
-
-        if (aMatches && !bMatches) return -1;
-        if (!aMatches && bMatches) return 1;
-        return 0;
-      });
-    return searchAndSelectedFilteredLayers;
-  }, [getCapLayers, searchTerm, normalizedSelection]);
+    return getCapLayers.map((layer, index) => {
+      const isSelected = isGridRowSelected(index, normalizedSelection);
+      return {
+        id: index,
+        layer,
+        infoClick: "",
+        publications: "",
+        selected: isSelected,
+      };
+    });
+  }, [getCapLayers, normalizedSelection]);
 
   const selectedRowsData = useMemo(() => {
     if (!normalizedSelection) return undefined;
@@ -3115,13 +3095,10 @@ export default function LayerSettings() {
                 getCapLayers={getCapLayers}
                 selectedLayers={layer?.selectedLayers ?? []}
                 filteredLayers={filteredLayers}
-                setSearchTerm={setSearchTerm}
                 setSelectGridId={setSelectGridId}
                 onSelectionChange={changeChosenLayers}
-                searchTerm={searchTerm}
                 selectGridId={selectGridId}
                 selectedRowObjects={selectedRowObjects}
-                onLayerClick={handleLayerClick}
                 singleSelection={singleLayerChoice}
               />
             </Box>
