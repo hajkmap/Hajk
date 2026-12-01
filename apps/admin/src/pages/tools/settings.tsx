@@ -18,7 +18,7 @@ import { SettingsPageTabs } from "../../components/settings-page-tabs";
 import { SettingsSearchTermProvider } from "../../components/form-components/settings-search-context";
 import { settingsSearchHiddenSx } from "../../components/form-components/settings-search";
 import { SettingsSearchBox } from "../../components/form-components/settings-search-box";
-import { useRef, useEffect } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import RenderTool from "./renderers/render-tool";
 import { withToolOptionDefaults } from "./renderers/tool-option-defaults";
@@ -62,10 +62,28 @@ export default function ToolSettings() {
     formState: { isDirty },
   } = form;
 
+  // The tab inside the tool's own settings (the document handler has some),
+  // kept here so undo can go back to it. Another tool starts on its first.
+  const [toolSection, setToolSection] = useState<{
+    toolId?: string;
+    section?: string;
+  }>({});
+  const section =
+    toolSection.toolId === toolId ? toolSection.section : undefined;
+  const showSection = useCallback(
+    (next: string | undefined) => setToolSection({ toolId, section: next }),
+    [toolId],
+  );
+
   const history = useUndoStack({
     itemKey: toolId,
-    place: activeTab,
-    onReveal: (tab) => setSearchParams({ tab }, { replace: true }),
+    place:
+      activeTab === "settings" && section ? `settings/${section}` : activeTab,
+    onReveal: (place) => {
+      const [tab, next] = place.split("/");
+      setSearchParams({ tab }, { replace: true });
+      if (tab === "settings") showSection(next);
+    },
     disabled: updateToolMutation.isPending,
   });
   useFormHistory(form, history, {
@@ -144,7 +162,15 @@ export default function ToolSettings() {
 
   const renderTool = (t: Tool) => {
     if (t) {
-      return <RenderTool tool={t} control={control} setValue={setValue} />;
+      return (
+        <RenderTool
+          tool={t}
+          control={control}
+          setValue={setValue}
+          section={section}
+          onSectionChange={showSection}
+        />
+      );
     }
   };
 

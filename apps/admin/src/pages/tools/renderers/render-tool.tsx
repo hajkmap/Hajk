@@ -53,6 +53,9 @@ interface ToolRendererProps {
   tool: Tool;
   control?: Control<FieldValues>;
   setValue?: UseFormSetValue<FieldValues>;
+  /** The renderer's own tab, kept by the tool page so undo can show it. */
+  section?: string;
+  onSectionChange?: (section: string) => void;
 }
 
 const toolRenderers: Record<string, React.ComponentType<ToolRendererProps>> = {
@@ -96,9 +99,17 @@ interface RenderToolProps {
   tool: Tool;
   control: Control<FieldValues>;
   setValue: UseFormSetValue<FieldValues>;
+  section: string | undefined;
+  onSectionChange: (section: string) => void;
 }
 
-export default function RenderTool({ tool, control, setValue }: RenderToolProps) {
+export default function RenderTool({
+  tool,
+  control,
+  setValue,
+  section,
+  onSectionChange,
+}: RenderToolProps) {
   const { t } = useTranslation();
   const Renderer = toolRenderers[tool?.type];
 
@@ -115,7 +126,13 @@ export default function RenderTool({ tool, control, setValue }: RenderToolProps)
           </FormFieldGrid>
         </FormPanel>
       )}
-      <Renderer tool={tool} control={control} setValue={setValue} />
+      <Renderer
+        tool={tool}
+        control={control}
+        setValue={setValue}
+        section={section}
+        onSectionChange={onSectionChange}
+      />
     </>
   );
 }

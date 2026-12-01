@@ -96,14 +96,22 @@ interface DocumentHandlerRendererProps {
   //   2) Use their own local form within the renderer (e.g. menu-editor).
   control?: Control<FieldValues>;
   setValue?: UseFormSetValue<FieldValues>;
+  /** The tab shown, kept by the tool page so undo can go back to it. */
+  section?: string;
+  onSectionChange: (section: ActiveTab) => void;
 }
 
 type ActiveTab = "settings" | "menuSettings" | "documents";
+
+const isActiveTab = (value: string | undefined): value is ActiveTab =>
+  value === "settings" || value === "menuSettings" || value === "documents";
 
 export default function DocumentHandlerRenderer({
   tool,
   control: parentControl,
   setValue: parentSetValue,
+  section,
+  onSectionChange,
 }: DocumentHandlerRendererProps) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -114,24 +122,23 @@ export default function DocumentHandlerRenderer({
   const control = parentControl ?? localForm.control;
   const setValue = parentSetValue ?? localForm.setValue;
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>("settings");
+  const activeTab: ActiveTab = isActiveTab(section) ? section : "settings";
   // Tabs are mounted the first time they are opened and then kept mounted, so
   // the heavy Menu and Documents trees aren't built for tabs nobody opens.
   // Mounting runs in a transition: the tab switches at once and shows a
-  // spinner while React builds the tab's contents.
+  // spinner while React builds the tab's contents. A tab undo opens is
+  // mounted the same way.
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<ActiveTab>>(
     () => new Set<ActiveTab>(["settings"]),
   );
   const [, startTransition] = useTransition();
-
-  function showTab(tab: ActiveTab) {
-    setActiveTab(tab);
+  useEffect(() => {
     startTransition(() => {
       setVisitedTabs((prev) =>
-        prev.has(tab) ? prev : new Set<ActiveTab>([...prev, tab]),
+        prev.has(activeTab) ? prev : new Set<ActiveTab>([...prev, activeTab]),
       );
     });
-  }
+  }, [activeTab]);
   const [openDocument, setOpenDocument] = useState<{
     folder: string;
     document: string;
@@ -156,13 +163,13 @@ export default function DocumentHandlerRenderer({
         folder: linkedDoc.folderName,
         document: linkedDoc.name,
       });
-      showTab("documents");
+      onSectionChange("documents");
     }
     if (!validUrlDocId && lastAppliedIdRef.current !== undefined) {
       lastAppliedIdRef.current = undefined;
       setOpenDocument(null);
     }
-  }, [linkedDoc, validUrlDocId]);
+  }, [linkedDoc, validUrlDocId, onSectionChange]);
 
   const tabs: { key: ActiveTab; label: string }[] = [
     {
@@ -216,7 +223,7 @@ export default function DocumentHandlerRenderer({
       <Box sx={{ mb: 2 }}>
         <Tabs
           value={activeTab}
-          onChange={(_, value) => showTab(value as ActiveTab)}
+          onChange={(_, value) => onSectionChange(value as ActiveTab)}
           sx={{ flex: 1 }}
         >
           {tabs.map((tab) => (
