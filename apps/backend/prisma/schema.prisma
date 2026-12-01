@@ -381,7 +381,7 @@ model InfoClickSettings {
   /// WMS GetFeatureInfo format. Client: `infoFormat`.
   format               String        @default("application/json")
   sortProperty         String?
-  sortMethod           String        @default("text") // number or text
+  sortMethod           String        @default("string") // number or string
   sortDescending       Boolean       @default(false)
   /// Whole-layer switch. Client: `queryable`. WMS stores this per row in `options`.
   active               Boolean       @default(true)

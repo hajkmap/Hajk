@@ -96,7 +96,10 @@ export function buildLayerSettingsFormValues(
       icon: layer.infoClickSettings?.icon ?? "",
       format: layer.infoClickSettings?.format ?? "",
       sortProperty: layer.infoClickSettings?.sortProperty ?? "",
-      sortMethod: layer.infoClickSettings?.sortMethod ?? "",
+      sortMethod:
+        layer.infoClickSettings?.sortMethod === "text"
+          ? "string"
+          : (layer.infoClickSettings?.sortMethod ?? ""),
       sortDescending: layer.infoClickSettings?.sortDescending ?? false,
       active: layer.infoClickSettings?.active ?? layer.infoClickActive === true,
       displayFields:

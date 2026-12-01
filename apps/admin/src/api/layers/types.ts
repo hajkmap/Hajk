@@ -276,7 +276,7 @@ export const infoClickFormat = [
 ];
 
 export const sortType = [
-  { title: "text", value: "text" },
+  { title: "string", value: "string" },
   { title: "number", value: "number" },
 ];
 

@@ -67,7 +67,7 @@ const InfoClickSettingsSchema = z.object({
   icon: z.string().optional(),
   format: z.string().default("application/json"),
   sortProperty: z.string().optional(),
-  sortMethod: z.string().default("text"),
+  sortMethod: z.string().default("string"),
   sortDescending: z.boolean().default(false),
   active: z.boolean().optional(),
   displayFields: z.string().optional(),

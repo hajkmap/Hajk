@@ -653,7 +653,7 @@ function appendDisplayLayer(
       maxZoom: layer.maxZoom >= 0 ? layer.maxZoom : -1,
       minZoom: layer.minZoom >= 0 ? layer.minZoom : -1,
       minMaxZoomAlertOnToggleOnly: layer.minMaxZoomAlertOnToggleOnly,
-      infoClickSortType: infClick?.sortMethod ?? "text",
+      infoClickSortType: infClick?.sortMethod ?? "string",
       infoClickSortDesc: infClick?.sortDescending ?? false,
       infoClickSortProperty: infClick?.sortProperty ?? "",
       zIndex:
@@ -807,7 +807,7 @@ function appendDisplayLayer(
       queryable:
         (infClick ? infClick.active !== false : layer.infoClickActive !== false) &&
         inst.infoClickActive !== false,
-      infoClickSortType: infClick?.sortMethod ?? "text",
+      infoClickSortType: infClick?.sortMethod ?? "string",
       infoClickSortDesc: infClick?.sortDescending ?? false,
       infoClickSortProperty: infClick?.sortProperty ?? "",
       content: typeof optionsRec.content === "string" ? optionsRec.content : "",

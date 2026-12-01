@@ -23,10 +23,11 @@ export function applyServiceDefaultsToLayerCreate(
   }
 
   if (layerKind === "display" && merged.infoClickSettings === undefined) {
-    // Matches Prisma InfoClickSettings defaults (format, sortMethod, sortDescending).
+    // Format and sortDescending match the Prisma defaults. sortMethod is the
+    // value the client sorts by; Prisma's default "text" is the same choice.
     merged.infoClickSettings = {
       format: "application/json",
-      sortMethod: "text",
+      sortMethod: "string",
       sortDescending: false,
     };
   }
