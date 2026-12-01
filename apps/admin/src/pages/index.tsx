@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
 import Grid from "@mui/material/Grid";
 import Page from "../layouts/root/components/page";
-import { Card, CardContent, Typography, Skeleton, Box } from "@mui/material";
-import { PieChart, LineChart, BarChart } from "@mui/x-charts";
 import { useMaps } from "../api/maps/hooks";
 import { useServices } from "../api/services/hooks";
 import { useLayers } from "../api/layers/hooks";
@@ -16,27 +14,6 @@ import OverviewPanel, {
   type OverviewItem,
 } from "./home/components/overview-panel";
 
-function ChartCard({
-  title,
-  children,
-  chartCardHeight = "300px",
-}: {
-  title: string;
-  children: React.ReactNode;
-  chartCardHeight?: string;
-}) {
-  return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6" gutterBottom>
-          {title}
-        </Typography>
-        <Box sx={{ width: "100%", height: chartCardHeight }}>{children}</Box>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function IndexPage() {
   const { t } = useTranslation();
 
@@ -46,27 +23,6 @@ export default function IndexPage() {
   const { data: groups, isLoading: groupsLoading } = useGroups();
   const { data: tools, isLoading: toolsLoading } = useTools();
   const { data: users, isLoading: usersLoading } = useUsers();
-
-  const isLoading =
-    mapsLoading ||
-    servicesLoading ||
-    layersLoading ||
-    groupsLoading ||
-    toolsLoading ||
-    usersLoading;
-
-  const entityData = [
-    { id: 0, value: maps?.length ?? 0, label: t("common.maps") },
-    {
-      id: 1,
-      value: services?.length ?? 0,
-      label: t("navBar.servicesAndLayers.serviceDefinitions"),
-    },
-    { id: 2, value: layers?.length ?? 0, label: t("common.layers") },
-    { id: 3, value: groups?.length ?? 0, label: t("common.layerGroups") },
-    { id: 4, value: tools?.length ?? 0, label: t("common.tools") },
-    { id: 5, value: users?.length ?? 0, label: t("common.users") },
-  ];
 
   const overviewItems: OverviewItem[] = [
     {
@@ -107,139 +63,23 @@ export default function IndexPage() {
     },
   ];
 
-  const barData = entityData.map((item) => ({
-    name: item.label,
-    count: item.value,
-  }));
-
-  const trendData = [
-    { month: "Jan", maps: 2, services: 5, layers: 15, users: 3 },
-    { month: "Feb", maps: 3, services: 7, layers: 18, users: 4 },
-    { month: "Mar", maps: 4, services: 8, layers: 22, users: 5 },
-    { month: "Apr", maps: 5, services: 10, layers: 25, users: 6 },
-    { month: "May", maps: 6, services: 12, layers: 28, users: 7 },
-    { month: "Jun", maps: 7, services: 14, layers: 32, users: 8 },
-  ];
-
   return (
     <Page title={t("common.home")}>
       <Grid component="div" container spacing={2}>
-        {/* Row 1: Stat cards */}
         <Grid component="div" size={12}>
           <OverviewPanel items={overviewItems} />
         </Grid>
 
-        {/* Row 2: Maps */}
         <Grid component="div" size={12}>
           <MapsPanel />
         </Grid>
 
-        {/* Row 3: Entity Distribution + Entity Counts */}
         <Grid component="div" size={12}>
           <ServicesPanel />
         </Grid>
 
         <Grid component="div" size={12}>
           <GroupsPanel />
-        </Grid>
-
-        <Grid component="div" size={12}>
-          <Grid component="div" container spacing={2}>
-            <Grid component="div" size={{ xs: 12, md: 6 }}>
-              <ChartCard title="Entity Distribution" chartCardHeight="200px">
-                {isLoading ? (
-                  <Skeleton variant="rectangular" width="100%" />
-                ) : (
-                  <Box
-                    sx={{
-                      width: "100%",
-                      height: "100%",
-                      display: "flex",
-                      justifyContent: "center",
-                      alignItems: "center",
-                    }}
-                  >
-                    <PieChart
-                      series={[
-                        {
-                          data: entityData,
-                          highlightScope: { fade: "global", highlight: "item" },
-                          innerRadius: 30,
-                          outerRadius: 90,
-                          paddingAngle: 3,
-                          cornerRadius: 6,
-                          startAngle: -40,
-                          endAngle: 250,
-                        },
-                      ]}
-                      width={200}
-                      height={200}
-                    />
-                  </Box>
-                )}
-              </ChartCard>
-            </Grid>
-            <Grid component="div" size={{ xs: 12, md: 6 }}>
-              <ChartCard title="Entity Counts" chartCardHeight="200px">
-                {isLoading ? (
-                  <Skeleton variant="rectangular" width="100%" />
-                ) : (
-                  <BarChart
-                    dataset={barData}
-                    xAxis={[{ scaleType: "band", dataKey: "name" }]}
-                    series={[{ dataKey: "count", color: "#1976d2" }]}
-                  />
-                )}
-              </ChartCard>
-            </Grid>
-          </Grid>
-        </Grid>
-
-        {/* Row 4: Growth Trends */}
-        <Grid component="div" size={12}>
-          <ChartCard
-            title="Growth Trends (Last 6 Months)"
-            chartCardHeight="500px"
-          >
-            {isLoading ? (
-              <Skeleton variant="rectangular" width="100%" />
-            ) : (
-              <LineChart
-                dataset={trendData}
-                xAxis={[{ scaleType: "band", dataKey: "month" }]}
-                series={[
-                  {
-                    dataKey: "maps",
-                    label: t("common.maps"),
-                    area: true,
-                    stack: "total",
-                    showMark: false,
-                  },
-                  {
-                    dataKey: "services",
-                    label: t("navBar.servicesAndLayers.serviceDefinitions"),
-                    area: true,
-                    stack: "total",
-                    showMark: false,
-                  },
-                  {
-                    dataKey: "layers",
-                    label: t("common.layers"),
-                    area: true,
-                    stack: "total",
-                    showMark: false,
-                  },
-                  {
-                    dataKey: "users",
-                    label: t("common.users"),
-                    area: true,
-                    stack: "total",
-                    showMark: false,
-                  },
-                ]}
-              />
-            )}
-          </ChartCard>
         </Grid>
       </Grid>
     </Page>
