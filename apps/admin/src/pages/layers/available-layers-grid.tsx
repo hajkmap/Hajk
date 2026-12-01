@@ -42,7 +42,6 @@ function AvailableLayersGrid({
   searchTerm,
   selectGridId,
   selectedRowObjects,
-  onLayerClick,
   singleSelection = false,
 }: {
   isLoading: boolean;
@@ -59,7 +58,6 @@ function AvailableLayersGrid({
   searchTerm: string;
   selectGridId?: GridRowSelectionModel;
   selectedRowObjects?: string[];
-  onLayerClick: (layerName: string) => void;
   /** One layer at most: ticking one unticks the other. */
   singleSelection?: boolean;
 }) {
@@ -193,7 +191,6 @@ function AvailableLayersGrid({
                 preSelectedLayers={preSelectedLayers}
                 removedSelectedLayers={removedSelectedLayers}
                 isDarkMode={isDarkMode}
-                onLayerClick={onLayerClick}
               />
             )}
           <DataGrid

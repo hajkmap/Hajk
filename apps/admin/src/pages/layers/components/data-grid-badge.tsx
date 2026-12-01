@@ -1,4 +1,4 @@
-import { Box, Chip, Typography, Stack, Tooltip, Button } from "@mui/material";
+import { Box, Chip, Typography, Stack, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import InfoIcon from "@mui/icons-material/Info";
 
@@ -7,7 +7,6 @@ interface Props {
   preSelectedLayers: string[];
   removedSelectedLayers: string[];
   isDarkMode: boolean;
-  onLayerClick: (layerName: string) => void;
 }
 
 export default function DataGridBadgeButton({
@@ -15,7 +14,6 @@ export default function DataGridBadgeButton({
   preSelectedLayers,
   removedSelectedLayers,
   isDarkMode,
-  onLayerClick,
 }: Props) {
   const { t } = useTranslation();
 
@@ -73,30 +71,26 @@ export default function DataGridBadgeButton({
       {selectedLayers.map((item, index) => {
         const isRemoved = removedSelectedLayers.includes(item);
         return (
-          <Button
+          <Chip
             sx={{ ml: 0.5, mb: 0.5 }}
             size="small"
             key={`selected-${index}`}
+            label={item}
             color={!isRemoved ? "error" : "success"}
-            variant={!isRemoved ? "outlined" : "contained"}
-            onClick={() => onLayerClick(item)}
-          >
-            {item}
-          </Button>
+            variant={!isRemoved ? "outlined" : "filled"}
+          />
         );
       })}
 
       {preSelectedLayers.map((item, index) => (
-        <Button
+        <Chip
           sx={{ ml: 0.5, mb: 0.5 }}
           size="small"
           key={`preselected-${index}`}
-          onClick={() => onLayerClick(item)}
+          label={item}
           color="success"
           variant="outlined"
-        >
-          {item}
-        </Button>
+        />
       ))}
     </Box>
   );
