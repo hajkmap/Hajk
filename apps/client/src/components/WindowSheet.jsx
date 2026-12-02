@@ -183,11 +183,17 @@ const WindowSheet = ({
                   width: "100%",
                   display: "flex",
                   justifyContent: "center",
+                  // Keep the title clear of the header buttons (34px each,
+                  // 8px from the edge) on both sides, so it stays centred.
+                  px: `${Math.max(16, headerButtons.length * 34 + 8)}px`,
+                  boxSizing: "border-box",
                 }}
               >
                 <Typography
                   variant="subtitle1"
-                  sx={{ fontWeight: 600, mt: 0.5, mb: 1 }}
+                  noWrap
+                  title={typeof title === "string" ? title : undefined}
+                  sx={{ fontWeight: 600, mt: 0.5, mb: 1, minWidth: 0 }}
                 >
                   {title}
                 </Typography>
