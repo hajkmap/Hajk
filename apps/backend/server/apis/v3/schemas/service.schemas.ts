@@ -8,6 +8,7 @@ const MetadataSchema = z.object({
   owner: z.string().nullable().optional(),
   url: z.string().nullable().optional(),
   urlTitle: z.string().nullable().optional(),
+  urlOpenData: z.string().nullable().optional(),
   attribution: z.string().nullable().optional(),
 });
 

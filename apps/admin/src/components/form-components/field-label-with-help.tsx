@@ -31,7 +31,7 @@ export function FieldLabelAbove({
 }: {
   htmlFor: string;
   label: ReactNode;
-  help: string;
+  help?: string;
 }) {
   return (
     <Box
@@ -42,12 +42,13 @@ export function FieldLabelAbove({
         alignItems: "center",
         gap: 0.25,
         mb: 0.5,
+        minHeight: "1lh",
         typography: "body2",
         color: "text.secondary",
       }}
     >
       {label}
-      <FieldHelpTooltip title={help} />
+      {help ? <FieldHelpTooltip title={help} /> : null}
     </Box>
   );
 }
@@ -82,7 +83,7 @@ export function TextFieldWithHelp({
 
 type SelectWithHelpProps = Omit<SelectProps, "label" | "labelId"> & {
   labelKey: string;
-  helpKey: string;
+  helpKey?: string;
   helperText?: string;
   children: ReactNode;
 };
@@ -107,7 +108,7 @@ export function SelectWithHelp({
       <FieldLabelAbove
         htmlFor={id}
         label={String(t(labelKey as never))}
-        help={String(t(helpKey as never))}
+        help={helpKey ? String(t(helpKey as never)) : undefined}
       />
       <FormControl
         fullWidth={fullWidth}

@@ -49,6 +49,7 @@ export interface Layer {
     owner?: string;
     url?: string;
     urlTitle?: string;
+    urlOpenData?: string;
     attribution?: string;
   } | null;
   searchSettings?: {
@@ -209,6 +210,7 @@ export interface LayerUpdateInput {
     owner?: string;
     url?: string;
     urlTitle?: string;
+    urlOpenData?: string;
     attribution?: string;
   };
   searchSettings?: {

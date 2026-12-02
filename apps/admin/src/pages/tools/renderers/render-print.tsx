@@ -1,13 +1,4 @@
-import {
-  TextField,
-  FormControlLabel,
-  FormControl,
-  MenuItem,
-  InputLabel,
-  Select,
-  Switch,
-  Checkbox,
-} from "@mui/material";
+import { TextField, FormControlLabel, MenuItem, Checkbox } from "@mui/material";
 
 import FormPanel from "../../../components/form-components/form-panel";
 import FormFieldGrid, {
@@ -15,13 +6,26 @@ import FormFieldGrid, {
 } from "../../../components/form-components/form-field-grid";
 import FormAccordion from "../../../components/form-components/form-accordion";
 
-import { Control, Controller, FieldValues, useForm } from "react-hook-form";
+import {
+  Control,
+  Controller,
+  FieldValues,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 import { SketchPicker } from "react-color";
 import { useTranslation } from "react-i18next";
 import { Tool } from "../../../api/tools";
+import { SelectWithHelp } from "../../../components/form-components/field-label-with-help";
+import { FieldLabelWithHelp } from "../../../components/form-components/field-help-tooltip";
 import ToolNameField from "./tool-name-field";
 import { printDefaults } from "./tool-option-defaults";
-import { GroupsOption } from "./tool-option-fields";
+import {
+  CheckboxOption,
+  GroupsOption,
+  NumberOption,
+  TextOption,
+} from "./tool-option-fields";
 
 interface PrintToolRendererProps {
   tool: Tool;
@@ -44,6 +48,7 @@ export default function PrintToolRenderer({
   // Use the parent form's control when provided (keeps these fields in the
   // page's single save flow); otherwise fall back to a local, standalone form.
   const control = parentControl ?? localControl;
+  const useMargin = useWatch({ control, name: "options.useMargin" }) as boolean;
 
   return (
     <>
@@ -102,40 +107,18 @@ export default function PrintToolRenderer({
       ───────────────────────────────────────────── */}
       <FormAccordion title={t("tools.imageProcessing")}>
         <FormFieldGrid>
-          <FormFieldRow>
-            <FormControlLabel
-              control={
-                <Controller
-                  name="options.useCustomTileLoaders"
-                  control={control}
-                  defaultValue={tool?.options?.useCustomTileLoaders ?? true}
-                  render={({ field }) => (
-                    <Switch
-                      checked={!!field.value}
-                      onChange={(_, checked) => field.onChange(checked)}
-                    />
-                  )}
-                />
-              }
-              label={t("tools.useCustomTileLoaders")}
-            />
-          </FormFieldRow>
-
-          <FormFieldRow>
-            <Controller
-              name="options.maxTileSize"
-              control={control}
-              defaultValue={tool?.options?.maxTileSize ?? 4096}
-              render={({ field }) => (
-                <TextField
-                  type="number"
-                  label={t("tools.maxTileSize")}
-                  fullWidth
-                  {...field}
-                />
-              )}
-            />
-          </FormFieldRow>
+          <CheckboxOption
+            control={control}
+            name="options.useCustomTileLoaders"
+            labelKey="tools.useCustomTileLoaders"
+            helpKey="tools.useCustomTileLoadersHelp"
+          />
+          <NumberOption
+            control={control}
+            name="options.maxTileSize"
+            labelKey="tools.maxTileSize"
+            helpKey="tools.maxTileSizeHelp"
+          />
         </FormFieldGrid>
       </FormAccordion>
 
@@ -143,29 +126,54 @@ export default function PrintToolRenderer({
          PRINT METADATA
       ───────────────────────────────────────────── */}
       <FormAccordion title={t("tools.printMetadata")}>
-        <FormFieldGrid>
-          {[
-            ["copyright", "tools.copyright"],
-            ["disclaimer", "tools.disclaimer"],
-            ["date", "tools.date"],
-            ["scales", "tools.scales"],
-            ["scaleMeters", "tools.scaleMeters"],
-            ["dpis", "tools.dpis"],
-            ["paperFormats", "tools.paperFormats"],
-            ["logo", "tools.logo"],
-            ["northArrow", "tools.northArrow"],
-          ].map(([key, label]) => (
-            <FormFieldRow key={key}>
-              <Controller
-                name={`options.${key}`}
-                control={control}
-                defaultValue={tool?.options?.[key] ?? ""}
-                render={({ field }) => (
-                  <TextField label={t(label)} fullWidth {...field} />
-                )}
-              />
-            </FormFieldRow>
+        <FormFieldGrid sx={{ alignItems: "end" }}>
+          {(
+            [
+              ["copyright", "tools.copyright"],
+              ["disclaimer", "tools.disclaimer"],
+              ["date", "tools.date"],
+              ["scales", "tools.scales"],
+              ["scaleMeters", "tools.scaleMeters"],
+              ["dpis", "tools.dpis"],
+            ] as const
+          ).map(([key, labelKey]) => (
+            <TextOption
+              key={key}
+              control={control}
+              name={`options.${key}`}
+              labelKey={labelKey}
+            />
           ))}
+          <TextOption
+            control={control}
+            name="options.paperFormats"
+            labelKey="tools.paperFormats"
+            fullWidth
+          />
+          <TextOption
+            control={control}
+            name="options.logo"
+            labelKey="tools.logo"
+            helpKey="tools.logoHelp"
+          />
+          <TextOption
+            control={control}
+            name="options.northArrow"
+            labelKey="tools.northArrow"
+            helpKey="tools.northArrowHelp"
+          />
+          <NumberOption
+            control={control}
+            name="options.logoMaxWidth"
+            labelKey="tools.logoMaxWidth"
+            helpKey="tools.logoMaxWidthHelp"
+          />
+          <NumberOption
+            control={control}
+            name="options.northArrowMaxWidth"
+            labelKey="tools.northArrowMaxWidth"
+            helpKey="tools.northArrowMaxWidthHelp"
+          />
         </FormFieldGrid>
       </FormAccordion>
 
@@ -174,63 +182,131 @@ export default function PrintToolRenderer({
       ───────────────────────────────────────────── */}
       <FormAccordion title={t("tools.printToggles")}>
         <FormFieldGrid>
-          {[
-            ["includeLogo", "tools.includeLogo"],
-            ["includeNorthArrow", "tools.includeNorthArrow"],
-            ["includeScaleBar", "tools.includeScaleBar"],
-            ["includeQrCode", "tools.includeQrCode"],
-            ["includeImageBorder", "tools.includeImageBorder"],
-          ].map(([key, label]) => (
+          {(
+            [
+              ["includeLogo", "tools.includeLogo"],
+              ["includeNorthArrow", "tools.includeNorthArrow"],
+              ["includeScaleBar", "tools.includeScaleBar"],
+              ["includeQrCode", "tools.includeQrCode"],
+              ["includeImageBorder", "tools.includeImageBorder"],
+              ["allowLegendsInPdfOutput", "tools.allowLegendsInPdfOutput"],
+              ["generateLegendsByDefault", "tools.generateLegendsByDefault"],
+              ["useMargin", "tools.useMargin"],
+            ] as const
+          ).map(([key, labelKey]) => (
+            <CheckboxOption
+              key={key}
+              control={control}
+              name={`options.${key}`}
+              labelKey={labelKey}
+              helpKey={
+                key === "allowLegendsInPdfOutput" ||
+                key === "generateLegendsByDefault" ||
+                key === "useMargin"
+                  ? `${labelKey}Help`
+                  : undefined
+              }
+            />
+          ))}
+          <FormFieldRow>
+            <Controller
+              name="options.useTextIconsInMargin"
+              control={control}
+              render={({ field }) => (
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={!!field.value}
+                      disabled={!useMargin}
+                      onChange={(_, checked) => field.onChange(checked)}
+                    />
+                  }
+                  label={
+                    <FieldLabelWithHelp
+                      label={t("tools.useTextIconsInMargin")}
+                      help={t("tools.useTextIconsInMarginHelp")}
+                    />
+                  }
+                />
+              )}
+            />
+          </FormFieldRow>
+        </FormFieldGrid>
+        <FormFieldGrid sx={{ alignItems: "end", mt: 1.5 }}>
+          {(
+            [
+              ["logoPlacement", "tools.logoPlacement"],
+              ["northArrowPlacement", "tools.northArrowPlacement"],
+              ["scaleBarPlacement", "tools.scaleBarPlacement"],
+              ["qrCodePlacement", "tools.qrCodePlacement"],
+            ] as const
+          ).map(([key, labelKey]) => (
             <FormFieldRow key={key}>
               <Controller
                 name={`options.${key}`}
                 control={control}
-                defaultValue={Boolean(tool?.options?.[key])}
+                defaultValue={tool?.options?.[key] ?? "topRight"}
                 render={({ field }) => (
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={!!field.value}
-                        onChange={(_, checked) => field.onChange(checked)}
-                      />
-                    }
-                    label={t(label)}
-                  />
+                  <SelectWithHelp
+                    labelKey={labelKey}
+                    value={typeof field.value === "string" ? field.value : "topRight"}
+                    onChange={(event) => field.onChange(event.target.value)}
+                    onBlur={field.onBlur}
+                  >
+                    <MenuItem value="topLeft">{t("tools.topLeft")}</MenuItem>
+                    <MenuItem value="topRight">{t("tools.topRight")}</MenuItem>
+                    <MenuItem value="bottomLeft">
+                      {t("tools.bottomLeft")}
+                    </MenuItem>
+                    <MenuItem value="bottomRight">
+                      {t("tools.bottomRight")}
+                    </MenuItem>
+                  </SelectWithHelp>
                 )}
               />
             </FormFieldRow>
           ))}
-          {[
-            ["logoPlacement", "tools.logoPlacement"],
-            ["northArrowPlacement", "tools.northArrowPlacement"],
-            ["scaleBarPlacement", "tools.scaleBarPlacement"],
-            ["qrCodePlacement", "tools.qrCodePlacement"],
-          ].map(([key, label]) => (
-            <FormFieldRow key={key}>
-              <FormControl fullWidth>
-                <InputLabel>{t(label)}</InputLabel>
-                <Controller
-                  name={`options.${key}`}
-                  control={control}
-                  defaultValue={tool?.options?.[key] ?? "topRight"}
-                  render={({ field }) => (
-                    <Select {...field} label={t(label)}>
-                      <MenuItem value="topLeft">{t("tools.topLeft")}</MenuItem>
-                      <MenuItem value="topRight">
-                        {t("tools.topRight")}
-                      </MenuItem>
-                      <MenuItem value="bottomLeft">
-                        {t("tools.bottomLeft")}
-                      </MenuItem>
-                      <MenuItem value="bottomRight">
-                        {t("tools.bottomRight")}
-                      </MenuItem>
-                    </Select>
-                  )}
-                />
-              </FormControl>
-            </FormFieldRow>
-          ))}
+          <FormFieldRow>
+            <Controller
+              name="options.textFontSize"
+              control={control}
+              render={({ field }) => (
+                <SelectWithHelp
+                  labelKey="tools.textFontSize"
+                  helpKey="tools.textFontSizeHelp"
+                  value={Number(field.value) || 8}
+                  onChange={(event) =>
+                    field.onChange(Number(event.target.value))
+                  }
+                  onBlur={field.onBlur}
+                >
+                  <MenuItem value={8}>{t("tools.fontSizeSmall")}</MenuItem>
+                  <MenuItem value={11}>{t("tools.fontSizeMedium")}</MenuItem>
+                  <MenuItem value={13}>{t("tools.fontSizeLarge")}</MenuItem>
+                </SelectWithHelp>
+              )}
+            />
+          </FormFieldRow>
+          <FormFieldRow>
+            <Controller
+              name="options.textFontWeight"
+              control={control}
+              render={({ field }) => (
+                <SelectWithHelp
+                  labelKey="tools.textFontWeight"
+                  helpKey="tools.textFontWeightHelp"
+                  value={field.value === "bold" ? "bold" : "normal"}
+                  onChange={(event) => field.onChange(event.target.value)}
+                  onBlur={field.onBlur}
+                >
+                  <MenuItem value="normal">
+                    {t("tools.fontWeightNormal")}
+                  </MenuItem>
+                  <MenuItem value="bold">{t("tools.fontWeightBold")}</MenuItem>
+                </SelectWithHelp>
+              )}
+            />
+          </FormFieldRow>
         </FormFieldGrid>
       </FormAccordion>
 
@@ -240,7 +316,10 @@ export default function PrintToolRenderer({
       <FormAccordion title={t("tools.printColors")} defaultExpanded>
         <FormFieldGrid>
           <FormFieldRow>
-            <InputLabel>{t("tools.mapBackgroundColor")}</InputLabel>
+            <FieldLabelWithHelp
+              label={t("tools.mapTextColor")}
+              help={t("tools.mapTextColorHelp")}
+            />
             <Controller
               name="options.mapTextColor"
               control={control}

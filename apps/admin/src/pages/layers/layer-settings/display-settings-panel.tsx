@@ -32,6 +32,7 @@ interface DisplaySettingsPanelProps {
   styles: { name: string }[] | undefined;
   isWmtsLayer: boolean;
   isVectorLayer: boolean;
+  isWmsLayer: boolean;
   showWmsDisplayOptions: boolean;
 }
 
@@ -44,8 +45,10 @@ export default function DisplaySettingsPanel({
   styles,
   isWmtsLayer,
   isVectorLayer,
+  isWmsLayer,
   showWmsDisplayOptions,
 }: DisplaySettingsPanelProps) {
+  const showRotateMap = isWmsLayer || isVectorLayer;
   const { t } = useTranslation();
   const settingsSearchLabels = useSettingsSearchLabels();
 
@@ -63,6 +66,8 @@ export default function DisplaySettingsPanel({
           "layers.legend",
           "layers.legendIcon",
           "layers.minMaxZoomAlertOnToggleOnly",
+          ...(showRotateMap ? ["layers.rotateMap"] : []),
+          ...(isWmsLayer ? ["layers.defaultCqlFilter"] : []),
         ),
         "opacitet",
         "opacity",
@@ -77,6 +82,8 @@ export default function DisplaySettingsPanel({
         "legendOptions",
         "legendUrl",
         "legendIconUrl",
+        ...(showRotateMap ? ["options.rotateMap"] : []),
+        ...(isWmsLayer ? ["options.defaultCqlFilter"] : []),
       ]}
       {...search}
     >
@@ -258,6 +265,56 @@ export default function DisplaySettingsPanel({
                 </FormFieldRow>
               </SettingsSearchField>
             </>
+          )}
+          {showRotateMap && (
+            <SettingsSearchField
+              labelKeys={["layers.rotateMap"]}
+              fields={["options.rotateMap"]}
+              synonyms={["norr", "rotation", "rotate"]}
+              {...search}
+            >
+              <FormFieldRow>
+                <Controller
+                  name="options.rotateMap"
+                  control={control}
+                  render={({ field }) => (
+                    <SelectWithHelp
+                      labelKey="layers.rotateMap"
+                      helpKey="layers.help.rotateMap"
+                      {...field}
+                      value={
+                        typeof field.value === "string" && field.value
+                          ? field.value
+                          : "n"
+                      }
+                    >
+                      <MenuItem value="n">{t("layers.rotateMapNorth")}</MenuItem>
+                      <MenuItem value="e">{t("layers.rotateMapEast")}</MenuItem>
+                      <MenuItem value="s">{t("layers.rotateMapSouth")}</MenuItem>
+                      <MenuItem value="w">{t("layers.rotateMapWest")}</MenuItem>
+                    </SelectWithHelp>
+                  )}
+                />
+              </FormFieldRow>
+            </SettingsSearchField>
+          )}
+          {isWmsLayer && (
+            <SettingsSearchField
+              labelKeys={["layers.defaultCqlFilter"]}
+              fields={["options.defaultCqlFilter"]}
+              synonyms={["cql", "filter"]}
+              {...search}
+            >
+              <FormFieldRow>
+                <TextFieldWithHelp
+                  labelKey="layers.defaultCqlFilter"
+                  helpKey="layers.help.defaultCqlFilter"
+                  fullWidth
+                  placeholder="foo='bar' AND fii='baz'"
+                  {...register("options.defaultCqlFilter")}
+                />
+              </FormFieldRow>
+            </SettingsSearchField>
           )}
           <SettingsSearchField
             labelKeys={["layers.minMaxZoomAlertOnToggleOnly"]}

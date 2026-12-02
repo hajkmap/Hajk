@@ -38,6 +38,7 @@ interface DisplayTabProps {
   styles: { name: string }[] | undefined;
   isWmtsLayer: boolean;
   isVectorLayer: boolean;
+  isWmsLayer: boolean;
   showWmsDisplayOptions: boolean;
   showDisplayRequestOptions: boolean;
   undo: UndoControls;
@@ -55,6 +56,7 @@ export default function DisplayTab({
   styles,
   isWmtsLayer,
   isVectorLayer,
+  isWmsLayer,
   showWmsDisplayOptions,
   showDisplayRequestOptions,
   undo,
@@ -93,6 +95,7 @@ export default function DisplayTab({
         styles={styles}
         isWmtsLayer={isWmtsLayer}
         isVectorLayer={isVectorLayer}
+        isWmsLayer={isWmsLayer}
         showWmsDisplayOptions={showWmsDisplayOptions}
       />
 

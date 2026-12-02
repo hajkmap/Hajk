@@ -464,6 +464,8 @@ export default function LayerSettings() {
         layerCategory,
         isWmtsLayer,
         isVectorLayer,
+        isWmsLayer:
+          service?.type === SERVICE_TYPE.WMS && layerCategory === "display",
         infoClickTarget,
         savedSublayersInfo,
         chosenLayers: selectedRowObjects,
@@ -591,6 +593,10 @@ export default function LayerSettings() {
                   styles={styles}
                   isWmtsLayer={isWmtsLayer}
                   isVectorLayer={isVectorLayer}
+                  isWmsLayer={
+                    service?.type === SERVICE_TYPE.WMS &&
+                    layerCategory === "display"
+                  }
                   showWmsDisplayOptions={showWmsDisplayOptions}
                   showDisplayRequestOptions={
                     settingsVisibility.showDisplayRequestOptions

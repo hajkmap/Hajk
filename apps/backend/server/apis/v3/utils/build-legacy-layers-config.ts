@@ -214,6 +214,18 @@ function wmtsText(value: unknown, fallback = ""): string {
   return typeof value === "string" && value.length > 0 ? value : fallback;
 }
 
+const ROTATE_DIRECTIONS = new Set(["n", "e", "s", "w"]);
+
+function rotateDirection(value: unknown): string {
+  return typeof value === "string" && ROTATE_DIRECTIONS.has(value)
+    ? value
+    : "n";
+}
+
+function openDataLink(url: string | null | undefined): string {
+  return typeof url === "string" ? url : "";
+}
+
 function wmtsRecord(value: unknown): Record<string, unknown> | undefined {
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -590,12 +602,11 @@ function appendDisplayLayer(
     infoUrl: metadata?.url ?? "",
     infoUrlText: metadata?.urlTitle ?? "",
     infoOwner: metadata?.owner ?? "",
-    infoOpenDataLink: "",
+    infoOpenDataLink: openDataLink(metadata?.urlOpenData),
     attribution: metadata?.attribution ?? "",
     hideExpandArrow: layer.hideExpandArrow,
     timeSliderStart: layer.timeSliderStart ?? "",
     timeSliderEnd: layer.timeSliderEnd ?? "",
-    rotateMap: "n",
     drawOrder: inst.zIndex,
   });
 
@@ -677,6 +688,11 @@ function appendDisplayLayer(
         typeof optionsRec.layerDisplayDescription === "string"
           ? optionsRec.layerDisplayDescription
           : "",
+      ...(typeof optionsRec.defaultCqlFilter === "string" &&
+      optionsRec.defaultCqlFilter.length > 0
+        ? { defaultCqlFilter: optionsRec.defaultCqlFilter }
+        : {}),
+      rotateMap: rotateDirection(optionsRec.rotateMap),
       customRatio: layer.customRatio ?? 0,
       style: layer.style ?? "",
       ...commonInfo(),
@@ -815,7 +831,8 @@ function appendDisplayLayer(
       legend: clientScalar(infClick?.legend) || (layer.legendUrl ?? ""),
       legendIcon:
         clientScalar(infClick?.legendIcon) || (layer.legendIconUrl ?? ""),
-      rotateMap: "n",
+      rotateMap: rotateDirection(optionsRec.rotateMap),
+      infoOpenDataLink: openDataLink(metadata?.urlOpenData),
       drawOrder: inst.zIndex,
       infoVisible:
         layer.showMetadata === true ||

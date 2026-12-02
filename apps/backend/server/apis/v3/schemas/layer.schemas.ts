@@ -29,6 +29,7 @@ const MetadataSchema = z.object({
   owner: z.string().optional(),
   url: z.string().optional(),
   urlTitle: z.string().optional(),
+  urlOpenData: z.string().optional(),
   attribution: z.string().optional(),
 });
 
@@ -168,6 +169,7 @@ export const MetadataCreateSchema = z.object({
   owner: z.string().optional(),
   url: z.string().optional(),
   urlTitle: z.string().optional(),
+  urlOpenData: z.string().optional(),
   attribution: z.string().optional(),
 });
 
@@ -240,6 +242,7 @@ export const MetadataUpdateSchema = z.object({
   owner: z.string().optional(),
   url: z.string().optional(),
   urlTitle: z.string().optional(),
+  urlOpenData: z.string().optional(),
   attribution: z.string().optional(),
 });
 

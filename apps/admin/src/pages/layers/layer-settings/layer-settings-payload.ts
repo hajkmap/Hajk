@@ -21,6 +21,12 @@ export interface WmtsFormValue {
 export const wmtsFormValue = (data: FieldValues) =>
   (data.options as { wmts?: WmtsFormValue } | undefined)?.wmts;
 
+const ROTATE_DIRECTIONS = new Set(["n", "e", "s", "w"]);
+
+function rotateDirection(value: unknown): string {
+  return typeof value === "string" && ROTATE_DIRECTIONS.has(value) ? value : "n";
+}
+
 const toNumber = (v: unknown) => {
   if (typeof v === "string") {
     const trimmed = v.trim();
@@ -48,6 +54,7 @@ interface FormContext {
   layerCategory: LayerCategory;
   isWmtsLayer: boolean;
   isVectorLayer: boolean;
+  isWmsLayer: boolean;
   infoClickTarget: InfoClickTarget | undefined;
   savedSublayersInfo: SublayersInfo;
   chosenLayers: string[] | undefined;
@@ -124,6 +131,20 @@ export function layerInputFromForm(data: FieldValues, ctx: FormContext) {
       showAttributeTableButton: options?.showAttributeTableButton as
         | boolean
         | undefined,
+      ...(ctx.layerCategory === "display" &&
+      (ctx.isWmsLayer || ctx.isVectorLayer)
+        ? {
+            rotateMap: rotateDirection(options?.rotateMap),
+          }
+        : {}),
+      ...(ctx.isWmsLayer
+        ? {
+            defaultCqlFilter:
+              typeof options?.defaultCqlFilter === "string"
+                ? options.defaultCqlFilter
+                : "",
+          }
+        : {}),
       visible: options?.visible === false ? "false" : "true",
       visibleFrom: fromDateTimeLocal(options?.visibleFrom),
       visibleUntil: fromDateTimeLocal(
@@ -238,6 +259,7 @@ export function layerUpdatePayload(
       owner: layerData?.metadata?.owner,
       url: layerData?.metadata?.url,
       urlTitle: layerData?.metadata?.urlTitle,
+      urlOpenData: layerData?.metadata?.urlOpenData,
       attribution: layerData?.metadata?.attribution,
     },
     searchSettings: {

@@ -27,10 +27,11 @@ export function TextOption({
   labelKey,
   helpKey,
   multiline = false,
-}: OptionFieldProps & { multiline?: boolean }) {
+  fullWidth = false,
+}: OptionFieldProps & { multiline?: boolean; fullWidth?: boolean }) {
   const { t } = useTranslation();
   return (
-    <FormFieldRow>
+    <FormFieldRow fullWidth={fullWidth}>
       <Controller
         name={name}
         control={control}
@@ -76,10 +77,13 @@ export function NumberOption({
         name={name}
         control={control}
         render={({ field }) => {
-          const value =
-            typeof field.value === "number" && Number.isFinite(field.value)
+          const numeric =
+            typeof field.value === "number"
               ? field.value
-              : "";
+              : typeof field.value === "string" && field.value.trim() !== ""
+                ? Number(field.value)
+                : Number.NaN;
+          const value = Number.isFinite(numeric) ? numeric : "";
           const onChange = (raw: string) => field.onChange(storedNumber(raw));
           return helpKey ? (
             <TextFieldWithHelp

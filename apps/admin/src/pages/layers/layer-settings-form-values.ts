@@ -83,6 +83,7 @@ export function buildLayerSettingsFormValues(
       owner: layer.metadata?.owner ?? "",
       url: layer.metadata?.url ?? "",
       urlTitle: layer.metadata?.urlTitle ?? "",
+      urlOpenData: layer.metadata?.urlOpenData ?? "",
       attribution: layer.metadata?.attribution ?? "",
     },
     searchSettings: {
@@ -150,6 +151,8 @@ export function buildLayerSettingsFormValues(
       filterAttribute: optionText(layerOptions.filterAttribute),
       filterComparer: optionText(layerOptions.filterComparer) || "eq",
       filterValue: optionText(layerOptions.filterValue),
+      rotateMap: optionText(layerOptions.rotateMap) || "n",
+      defaultCqlFilter: optionText(layerOptions.defaultCqlFilter),
       wmts: wmtsFormFromStored(layerOptions.wmts, {
         layer: layer.selectedLayers?.[0] ?? "",
         style: layer.style ?? "",

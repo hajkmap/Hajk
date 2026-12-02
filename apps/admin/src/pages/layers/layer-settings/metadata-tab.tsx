@@ -55,6 +55,11 @@ const TEXT_FIELDS: {
     helpKey: "layers.help.metadataUrl",
   },
   {
+    name: "metadata.urlOpenData",
+    labelKey: "layers.metadata.urlOpenData",
+    helpKey: "layers.help.metadataUrlOpenData",
+  },
+  {
     name: "options.layerDisplayDescription",
     labelKey: "layers.layerDisplayDescription",
     helpKey: "layers.help.layerDisplayDescription",
@@ -83,6 +88,7 @@ export default function MetadataTab({
           "layers.metadata.description",
           "layers.metadata.urlTitle",
           "layers.metadata.url",
+          "layers.metadata.urlOpenData",
           "layers.layerDisplayDescription",
         ),
         "metadata",
@@ -103,6 +109,7 @@ export default function MetadataTab({
         "metadata.description",
         "metadata.url",
         "metadata.urlTitle",
+        "metadata.urlOpenData",
         "options.layerDisplayDescription",
       ]}
       {...search}
