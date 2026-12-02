@@ -139,7 +139,7 @@ const AddView = (props) => {
         </Grid>
       </Grid>
       {showMultiDrawSelector && (
-        <Grid size={12}>
+        <Grid size={12} sx={{ mt: 1 }}>
           <MultiDrawSelector
             multiDrawEnabled={multiDrawEnabled}
             setMultiDrawEnabled={setMultiDrawEnabled}

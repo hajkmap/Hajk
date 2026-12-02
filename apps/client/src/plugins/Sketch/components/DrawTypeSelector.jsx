@@ -57,7 +57,9 @@ const DrawTypeSelector = (props) => {
 
   return (
     <IconToggleGroup
-      columns={4}
+      // Up to 4 per row, fewer when an editable layer restricts the types,
+      // so a short toolbar doesn't end with empty cells.
+      columns={Math.min(4, drawTypes.length)}
       exclusive
       fullWidth
       size="small"
