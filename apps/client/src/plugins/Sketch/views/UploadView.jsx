@@ -11,7 +11,6 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import TextDecreaseIcon from "@mui/icons-material/TextDecrease";
 import TextIncreaseIcon from "@mui/icons-material/TextIncrease";
 
-import Information from "../components/Information";
 import UploadDialog from "../components/UploadDialog";
 import HajkToolTip from "components/HajkToolTip";
 
@@ -275,13 +274,8 @@ const UploadView = (props) => {
     props.setUploadedFiles(updatedFiles);
   };
 
-  // We have to get some information about the current activity (view)
-  const activity = props.model.getActivityFromId(props.id);
   return (
     <Grid container spacing={2}>
-      <Grid size={12}>
-        <Information text={activity.information} />
-      </Grid>
       <Grid size={12}>
         <ButtonPanel
           kmlModel={props.kmlModel}

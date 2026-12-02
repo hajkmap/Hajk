@@ -1,7 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import PropTypes from "prop-types";
 import { styled } from "@mui/material/styles";
-import { IconPolygon, IconRect, IconLine, IconPoint } from "./FirIcons";
+import {
+  IconPolygon,
+  IconRect,
+  IconLine,
+  IconPoint,
+} from "components/DrawIcons";
 import Button from "@mui/material/Button";
 import ButtonGroup from "@mui/material/ButtonGroup";
 import DeleteIcon from "@mui/icons-material/Delete";

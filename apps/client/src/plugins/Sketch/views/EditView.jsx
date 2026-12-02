@@ -20,7 +20,6 @@ import {
 } from "@mui/icons-material";
 import HajkToolTip from "components/HajkToolTip";
 
-import Information from "../components/Information";
 import FeatureTitleEditor from "../components/FeatureTitleEditor";
 import FeatureStyleEditor from "../components/featureStyle/FeatureStyleEditor";
 
@@ -56,8 +55,6 @@ const ModifyNodeToggler = ({ modifyEnabled, setModifyEnabled }) => {
 
 const EditView = (props) => {
   const { uiDisabled = false } = props;
-  // We have to get some information about the current activity (view)
-  const activity = props.model.getActivityFromId(props.id);
 
   // Z-Index order related
   const [zIndexAnchor, setZIndexAnchor] = React.useState(null);
@@ -79,9 +76,6 @@ const EditView = (props) => {
       }}
     >
       <Grid container size={12}>
-        <Grid size={12}>
-          <Information text={activity.information} />
-        </Grid>
         <Grid size={12}>
           <ModifyNodeToggler
             drawModel={props.drawModel}

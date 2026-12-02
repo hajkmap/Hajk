@@ -37,11 +37,9 @@ export default function FeatureStyleSelector(props) {
   }, [activeDrawType, drawStyle, setDrawStyle]);
 
   // We need a handler that can update the stroke-dash setting
-  const handleStrokeTypeChange = (e) => {
+  const handleStrokeTypeChange = (strokeType) => {
     // We are storing both the stroke-type (e.g. "dashed", "dotted", or "solid") as well as
     // the actual line-dash array which corresponds to the stroke-type.
-    // The stroke-type comes from the select-event
-    const strokeType = e.target.value;
     // And corresponds to a line-dash from the constants
     const lineDash = STROKE_DASHES.get(strokeType);
     // Check if strokeType is "none" and set alpha value accordingly
