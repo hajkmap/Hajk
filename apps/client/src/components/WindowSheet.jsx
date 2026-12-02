@@ -309,6 +309,9 @@ const WindowSheet = ({
                 sx={{
                   flex: 1,
                   minHeight: 0,
+                  // Scroll content taller than the sheet (Sketch, AttributeEditor).
+                  overflowY: "auto",
+                  overscrollBehavior: "contain",
                   position: "relative",
                   pointerEvents: isOpen ? "auto" : "none",
                   backgroundColor: `color-mix(in srgb, ${theme.palette.background.paper} 90%, transparent)`,
