@@ -18,8 +18,8 @@ import {
   IconPoint,
   IconLine,
   IconCircle,
-  IconSegment,
-} from "./MeasurerIcons";
+} from "components/DrawIcons";
+import { IconSegment } from "./MeasurerIcons";
 import DeleteIcon from "@mui/icons-material/Delete";
 import TouchAppIcon from "@mui/icons-material/TouchApp";
 import ConfirmationDialog from "../../components/ConfirmationDialog";

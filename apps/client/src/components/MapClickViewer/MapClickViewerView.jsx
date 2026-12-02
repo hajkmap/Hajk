@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useWindowSheetScroll } from "../WindowSheet";
+import { useWindowSheetScroll } from "../WindowSheetScrollContext";
 import FeatureCollectionsListView from "./views/FeatureCollectionsListView";
 import FeaturesListView from "./views/FeaturesListView";
 

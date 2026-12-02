@@ -11,14 +11,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Client: ArcGIS REST (MapServer) layers work again. Sublayers can be toggled, clicked (infoclick), printed with their legends and exported, and their names are read from the service when the Admin has none. [#1955](https://github.com/hajkmap/Hajk/issues/1955)
 - Admin + Client: WMTS layers can now have a default opacity, like WMS and vector layers. The opacity field is validated (0–1) the same way in all three layer forms, and an opacity of `0` is no longer turned into `1` in the Client. `LayerControlModel` gets `setOpacity(id, value)` and `getOpacity(id)`, which the LayerSwitcher opacity slider now uses. [#1945](https://github.com/hajkmap/Hajk/issues/1945)
+- Admin + Client: Legend can now be overridden per WMS sublayer. [#1949](https://github.com/hajkmap/Hajk/issues/1949)
 - Admin + Backend: Feedback can be marked as answered. The Admin's Feedback view now has separate tabs for unanswered and answered feedback, and a checkbox on each row moves it between them. The status, with when and by whom (if AD is active), is stored in `App_Data/feedback/answered.json` and set through the new admin-only `PATCH /api/v2/feedback/{id}`. `GET /feedback` includes `answered`, `answeredAt` and `answeredBy` for each entry, and `/feedback/stats` includes `answeredCount` and `unansweredCount`. [#1947](https://github.com/hajkmap/Hajk/issues/1947)
 - Client: Infoclick - Images can be shown in a swipeable carousel, one at a time, by wrapping them in `<carousel>…</carousel>` in the layer's infoclick Markdown. Images without a URL are left out. Requires that HTML is allowed in the infoclick (default), otherwise the images are stacked as before. [#1790](https://github.com/hajkmap/Hajk/issues/1790)
+- Client: New Infoclick filters `startsWith`, `endsWith`, `contains`, `urlEncode`, `truncate`, `split`, `divideBy`, `formatArea`, `formatLength`, `between`, `year` and `age`, e.g. `{filename|endsWith('.pdf','PDF document','Other file')}` or `{shape_area|formatArea}` (→ `1,25 ha`). See the comments in `FeaturePropsFilters.js` for all arguments and examples. [#1959](https://github.com/hajkmap/Hajk/issues/1959)
+
 
 ### Changed
 
 - Backend: Bumped `altcha-lib`.
 - Client: Bumped Vite from 7 to 8 (Rolldown/Oxc), `motion`, `@nieuwlandgeo/sldreader` from 0.7 to 2.2 and `@libpdf/core`. `vite.config.ts` updated for Vite 8.
+- Client: The help texts in Sketch have moved to a (?) button in the window header, which shows the current activity's help in a popover. This frees up room at the top of each view. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
+- Client: Custom window header buttons (`customPanelHeaderButtons`, e.g. Sketch's help and Measurer's header button) are now also shown in the mobile bottom sheet. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
+- Client: Sketch's draw types and line types (solid, dotted, dashed) are now toolbars of icon buttons instead of dropdowns, with tooltips. The circle icon (also in Measurer) now has a centre dot. [#1961](https://github.com/hajkmap/Hajk/issues/1961)
+
+### Fixed
+
+- Client: LayerSwitcher no longer repeats a layer's custom legend once per sublayer in the layer details view. [#1949](https://github.com/hajkmap/Hajk/issues/1949)
+- Client: A WMS layer whose config lacks the `legend` key now gets an automatic legend instead of none. [#1949](https://github.com/hajkmap/Hajk/issues/1949)
+- Client: The legend pages in Print no longer put a sublayer's legend under the wrong sublayer when some sublayers are hidden. [#1949](https://github.com/hajkmap/Hajk/issues/1949)
+- Client: The legend pages in Print no longer repeat a layer's custom legend once per sublayer, and show the active style (e.g. labels) for automatic legends of single-sublayer layers. [#1949](https://github.com/hajkmap/Hajk/issues/1949)
 
 ## [4.4.0-rc.1] - 2026-11-16
 
@@ -130,6 +144,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Client: Sketch - The tab for choosing an editable layer to save to, including the "Öppna Attributredigerare" button, is now hidden when AttributeEditor isn't available in the map, or when the user has no access to any of its editing services. [#1919](https://github.com/hajkmap/Hajk/issues/1919)
 - Client: The `_l` suffix in the `l` URL param (and in bookmarks) now activates the label style for layers where "Has label style" option is set per sublayer in Admin. Previously the layer was shown without labels and the suffix was dropped from the URL.
 - Client: The label style is now applied when a layer is shown with the `_l` suffix through a DocumentHandler map link, a hash change or `LayerControlModel`. Previously the style only switched if the layer's group was expanded in LayerSwitcher.
+- Client: WMS 1.3.0 layers on an east/north CRS (`EPSG:3857`, `EPSG:900913`, `CRS:84`) are no longer requested with a swapped BBOX. WMS 1.3.0 layers whose CRS differs from the map's projection are now requested at all, as they no longer get the map's extent as their projection extent. SWEREF99 and other north/east CRSs are unaffected. [#1888](https://github.com/hajkmap/Hajk/issues/1888)
 - Client: WMTS - `requestEncoding` was never copied from the layer config into the OpenLayers source, so every WMTS layer was rendered using REST encoding no matter what was configured, and layers saved as KVP requested the bare service URL for every tile. The value is now passed through. Note that layers already saved with KVP will change behaviour — from silently REST to actually KVP. Layers with no `requestEncoding` at all keep working exactly as before, since REST is used as the default.
 - Client: WMTS - A layer's own `crossOrigin` setting from the admin UI is now respected; it was previously always overridden by the map-level value.
 - Client: WMTS - Dimensions are now passed to the OpenLayers source. Without them, a `{FORMAT_OPTIONS}` placeholder in a server's own `ResourceURL` template (standard in GeoServer/GWC) was substituted with the literal string `undefined`, breaking every tile request.

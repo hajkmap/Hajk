@@ -3,6 +3,8 @@ import {
   getParameterSubmitValue,
 } from "../api/parameterValues";
 import { isDisplayOnlyParameter } from "../api/parameterUi";
+import { hfetch } from "../../../utils/FetchWrapper";
+import { FME_MAP_HEADER } from "../constants";
 import type {
   FmeProduct,
   FmeServerModelSettings,
@@ -15,6 +17,7 @@ class FmeServerModel {
   #options: FmeServerModelSettings["options"];
   #mapViewModel: MapViewModelInterface;
   #activeUserEmail: string;
+  #activeMap: string;
 
   constructor(settings: FmeServerModelSettings) {
     this.#options = settings.options;
@@ -22,7 +25,16 @@ class FmeServerModel {
       { mail?: string } | undefined;
     this.#activeUserEmail = userDetails?.mail ?? "";
     this.#mapViewModel = settings.mapViewModel;
+    this.#activeMap = String(settings.app.config.activeMap ?? "");
   }
+
+  // Use for all requests to the FME proxy: the backend needs to know which map
+  // the request comes from (see FME_MAP_HEADER).
+  fetch = (url: string, init: RequestInit = {}): Promise<Response> => {
+    const headers = new Headers(init.headers);
+    headers.set(FME_MAP_HEADER, this.#activeMap);
+    return hfetch(url, { ...init, headers });
+  };
 
   getActiveUserEmail = (): string => this.#activeUserEmail;
 

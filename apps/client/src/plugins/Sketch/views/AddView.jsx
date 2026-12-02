@@ -1,8 +1,7 @@
 import React from "react";
-import { Grid, Typography } from "@mui/material";
+import { Grid } from "@mui/material";
 
 import DrawTypeSelector from "../components/DrawTypeSelector";
-import Information from "../components/Information";
 import FeatureStyleSelector from "../components/featureStyle/FeatureStyleSelector";
 import FeatureTextSetter from "../components/FeatureTextSetter";
 import SelectFeaturesDialog from "utils/SelectFeaturesDialog";
@@ -12,7 +11,6 @@ import MultiDrawSelector from "../components/MultiDrawSelector";
 const AddView = (props) => {
   // Let's destruct some properties from the props
   const {
-    model,
     activeDrawType,
     setActiveDrawType,
     localObserver,
@@ -50,9 +48,6 @@ const AddView = (props) => {
       localObserver.unsubscribe("sketch:drawAbort", handleDrawAbort);
     };
   }, [localObserver]);
-
-  // We have to get some information about the current activity (view)
-  const activity = model.getActivityFromId(props.id);
 
   // Track multi-draw part count
   const [multiDrawPartCount, setMultiDrawPartCount] = React.useState(0);
@@ -135,12 +130,6 @@ const AddView = (props) => {
   return (
     <Grid container>
       <Grid size={12}>
-        <Information text={activity.information} />
-      </Grid>
-      <Grid style={{ marginTop: 16 }} size={12}>
-        <Grid style={{ marginBottom: 4 }} size={12}>
-          <Typography align="center">Typ</Typography>
-        </Grid>
         <Grid size={12}>
           <DrawTypeSelector
             activeDrawType={activeDrawType}
@@ -150,7 +139,7 @@ const AddView = (props) => {
         </Grid>
       </Grid>
       {showMultiDrawSelector && (
-        <Grid size={12}>
+        <Grid size={12} sx={{ mt: 1 }}>
           <MultiDrawSelector
             multiDrawEnabled={multiDrawEnabled}
             setMultiDrawEnabled={setMultiDrawEnabled}

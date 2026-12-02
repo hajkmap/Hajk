@@ -13,7 +13,6 @@ import HajkToolTip from "components/HajkToolTip";
 
 import RotateRightIcon from "@mui/icons-material/RotateRight";
 import RotateLeftIcon from "@mui/icons-material/RotateLeft";
-import Information from "../components/Information";
 import { ROTATABLE_DRAW_TYPES } from "plugins/Sketch/constants";
 import { editBus } from "../../../buses/editBus";
 
@@ -332,13 +331,8 @@ const MoveView = (props) => {
     return false;
   };
 
-  // We have to get some information about the current activity (view)
-  const activity = props.model.getActivityFromId(props.id);
   return (
     <Grid container>
-      <Grid size={12}>
-        <Information text={activity.information} />
-      </Grid>
       <Grid size={12}>
         <TranslateToggler
           translateEnabled={translateEnabled}

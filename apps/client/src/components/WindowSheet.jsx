@@ -1,26 +1,13 @@
 import { createPortal } from "react-dom";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Box, Typography, useTheme } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, IconButton, Typography, useTheme } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import { Sheet } from "react-modal-sheet";
 import { motion, useTransform } from "motion/react";
 import { isMobile } from "../utils/IsMobile";
+import { WindowSheetScrollContext } from "./WindowSheetScrollContext";
 
 const KEYBOARD_EXPAND_THRESHOLD = 0.4;
-
-// Lets nested components reset the sheet's scroll when content swaps in place.
-const WindowSheetScrollContext = createContext({
-  scrollToTop: () => {},
-});
-
-export const useWindowSheetScroll = () => useContext(WindowSheetScrollContext);
 
 const isTextInput = (el, container) => {
   if (!el) return false;
@@ -43,11 +30,12 @@ const WindowSheet = ({
   globalObserver,
   minimizeOnFocusMapClick = false,
   persistent = false,
+  headerButtons = [],
   children,
 }) => {
   const theme = useTheme();
   const sheetRef = useRef(null);
-  const currentSnapIndex = useRef(initialSnap);
+  const currentSnapIndexRef = useRef(initialSnap);
   const paddingBottom = useTransform(() => sheetRef.current?.y.get() ?? 0);
   // height = viewport - y so the persistent div exactly covers the visible sheet area.
   const persistentHeight = useTransform(() =>
@@ -67,7 +55,7 @@ const WindowSheet = ({
 
   const handleSnap = useCallback(
     (index) => {
-      currentSnapIndex.current = index;
+      currentSnapIndexRef.current = index;
       onSnap?.(index);
     },
     [onSnap]
@@ -92,11 +80,13 @@ const WindowSheet = ({
   useEffect(() => {
     if (!isMobile || !isOpen || !avoidKeyboard) return;
 
+    let scrollTimeout;
+
     const onFocusIn = (e) => {
       if (!isTextInput(e.target, scrollContainerRef.current)) return;
       setKeyboardActive(true);
 
-      const cur = currentSnapIndex.current;
+      const cur = currentSnapIndexRef.current;
       const currentSnapValue = snapPoints[cur];
       const canExpandFromCurrentSnap =
         typeof currentSnapValue === "number" &&
@@ -109,7 +99,8 @@ const WindowSheet = ({
       if (nextSnap > cur) {
         sheetRef.current?.snapTo(nextSnap);
       }
-      setTimeout(() => {
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
         const sc = scrollContainerRef.current;
 
         // Just ignore if it has tabs like Print plugin etc, the textfield will not be visible (placed under the tabs).
@@ -133,6 +124,7 @@ const WindowSheet = ({
     return () => {
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
+      clearTimeout(scrollTimeout);
       setKeyboardActive(false);
     };
   }, [avoidKeyboard, isOpen, snapPoints]);
@@ -185,12 +177,51 @@ const WindowSheet = ({
               }}
             >
               <Sheet.DragIndicator />
-              <Typography
-                variant="subtitle1"
-                sx={{ fontWeight: 600, mt: 0.5, mb: 1 }}
+              <Box
+                sx={{
+                  position: "relative",
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "center",
+                }}
               >
-                {title}
-              </Typography>
+                <Typography
+                  variant="subtitle1"
+                  sx={{ fontWeight: 600, mt: 0.5, mb: 1 }}
+                >
+                  {title}
+                </Typography>
+                {headerButtons.length > 0 && (
+                  // Same button objects as Window's customPanelHeaderButtons.
+                  // pointerdown is stopped so a tap doesn't start a sheet drag.
+                  <Box
+                    onPointerDown={(e) => e.stopPropagation()}
+                    sx={{
+                      position: "absolute",
+                      right: 8,
+                      top: "50%",
+                      transform: "translateY(calc(-50% - 5px))",
+                      display: "flex",
+                    }}
+                  >
+                    {headerButtons.map((button) => {
+                      const Icon = button.icon.type;
+                      return (
+                        <IconButton
+                          key={button.description}
+                          size="small"
+                          onClick={button.onClickCallback}
+                        >
+                          <span style={visuallyHidden}>
+                            {button.description}
+                          </span>
+                          <Icon />
+                        </IconButton>
+                      );
+                    })}
+                  </Box>
+                )}
+              </Box>
               <div
                 style={{
                   height: "2px",
@@ -225,9 +256,9 @@ const WindowSheet = ({
                   },
                 }}
               >
-                <WindowSheetScrollContext.Provider value={scrollContextValue}>
+                <WindowSheetScrollContext value={scrollContextValue}>
                   {children}
-                </WindowSheetScrollContext.Provider>
+                </WindowSheetScrollContext>
               </Box>
             )}
           </Sheet.Content>
@@ -278,6 +309,9 @@ const WindowSheet = ({
                 sx={{
                   flex: 1,
                   minHeight: 0,
+                  // Scroll content taller than the sheet (Sketch, AttributeEditor).
+                  overflowY: "auto",
+                  overscrollBehavior: "contain",
                   position: "relative",
                   pointerEvents: isOpen ? "auto" : "none",
                   backgroundColor: `color-mix(in srgb, ${theme.palette.background.paper} 90%, transparent)`,

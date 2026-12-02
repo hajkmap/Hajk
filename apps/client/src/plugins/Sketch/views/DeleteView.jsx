@@ -81,22 +81,14 @@ const RemovedFeaturesList = ({ removedFeatures, drawModel }) => {
 };
 
 const DeleteView = ({
-  id,
-  model,
   drawModel,
   removedFeatures,
   globalObserver,
   functionalCookiesOk,
   uiDisabled,
 }) => {
-  // We have to get some information about the current activity (view)
-  const activity = model.getActivityFromId(id);
-
   return (
     <Grid container spacing={2}>
-      <Grid size={12}>
-        <Information text={activity.information} />
-      </Grid>
       <Grid size={12}>
         <Button
           fullWidth
@@ -108,21 +100,25 @@ const DeleteView = ({
           Ta bort alla ritobjekt
         </Button>
       </Grid>
-      <Grid container>
-        <Grid size={12}>
-          <Typography variant="caption">Senast borttagna:</Typography>
+      {/* Hide the section when there's nothing to restore. Without
+          functional cookies it stays, to explain why the list is missing. */}
+      {(!functionalCookiesOk || removedFeatures.length > 0) && (
+        <Grid container>
+          <Grid size={12}>
+            <Typography variant="caption">Senast borttagna:</Typography>
+          </Grid>
+          <Grid size={12}>
+            {functionalCookiesOk ? (
+              <RemovedFeaturesList
+                drawModel={drawModel}
+                removedFeatures={removedFeatures}
+              />
+            ) : (
+              <RecentlyRemovedNotSupported globalObserver={globalObserver} />
+            )}
+          </Grid>
         </Grid>
-        <Grid size={12}>
-          {functionalCookiesOk ? (
-            <RemovedFeaturesList
-              drawModel={drawModel}
-              removedFeatures={removedFeatures}
-            />
-          ) : (
-            <RecentlyRemovedNotSupported globalObserver={globalObserver} />
-          )}
-        </Grid>
-      </Grid>
+      )}
     </Grid>
   );
 };
