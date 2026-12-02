@@ -109,7 +109,7 @@ export default class FeaturePropsParsing {
     };
     const start = str.match(jsonStart);
     const jsonLike = start && jsonEnds[start[0]].test(str);
-    var result;
+    let result;
 
     if (jsonLike) {
       try {
