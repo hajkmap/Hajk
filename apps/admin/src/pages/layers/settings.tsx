@@ -260,6 +260,7 @@ export default function LayerSettings() {
   const {
     layers: getCapLayers,
     styles: getCapStyles,
+    layerInfo: getCapLayerInfo,
     isError: capabilitiesError,
     isLoading: capabilitiesLoading,
     isSlow: capabilitiesSlow,
@@ -626,6 +627,9 @@ export default function LayerSettings() {
                     isSearchLayer={isSearchLayer}
                     isVectorLayer={isVectorLayer}
                     typeNames={chosen.typeNames}
+                    serverNotQueryable={chosen.typeNames.filter(
+                      (name) => getCapLayerInfo[name]?.queryable === false,
+                    )}
                     savedSublayersInfo={savedSublayersInfo}
                     savedInfoboxDefinition={savedInfoboxDefinition}
                     onOpenSublayerSettings={infoClickModal.openFor}

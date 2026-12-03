@@ -113,6 +113,7 @@ export interface ServiceUpdateInput {
 export interface CapabilitiesLayerInfo {
   title?: string;
   abstract?: string;
+  queryable?: boolean;
 }
 
 export interface ServiceCapabilities {

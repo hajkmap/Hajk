@@ -51,6 +51,7 @@ interface InfoClickPanelProps {
   isSearchLayer: boolean;
   isVectorLayer: boolean;
   typeNames: string[];
+  serverNotQueryable: string[];
   savedSublayersInfo: SublayersInfo;
   savedInfoboxDefinition: string;
   onOpenSublayerSettings: (sublayer: string) => void;
@@ -67,6 +68,7 @@ export default function InfoClickPanel({
   isSearchLayer,
   isVectorLayer,
   typeNames,
+  serverNotQueryable,
   savedSublayersInfo,
   savedInfoboxDefinition,
   onOpenSublayerSettings,
@@ -175,6 +177,7 @@ export default function InfoClickPanel({
                         value={(field.value as SublayersInfo | undefined) ?? {}}
                         onChange={field.onChange}
                         sublayers={typeNames}
+                        serverNotQueryable={serverNotQueryable}
                         serviceUrl={serviceUrl}
                         layerName={layerName}
                         unusedLayerTemplate={savedInfoboxDefinition}

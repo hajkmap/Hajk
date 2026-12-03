@@ -106,6 +106,20 @@ function wmsCrsReader(): (layer: Element) => LayerCrs | null {
 }
 
 /** The codes every layer has, in the first layer's order. */
+/** A WMS layer's `queryable` ("1"/"0"), or the nearest parent layer's. */
+function wmsQueryable(layer: Element): boolean | undefined {
+  for (
+    let node: Element | null = layer;
+    node?.localName === "Layer";
+    node = node.parentElement
+  ) {
+    const flag = node.getAttribute("queryable");
+    if (flag === "1" || flag === "true") return true;
+    if (flag === "0" || flag === "false") return false;
+  }
+  return undefined;
+}
+
 function inEveryLayer(layers: (LayerCrs | null)[]): string[] {
   const [first = null, ...rest] = [...new Set(layers)];
   return crsCodesOf(first).filter((code) =>
@@ -160,6 +174,7 @@ export function parseCapabilitiesFromXML(
     layerInfo[name] = {
       title: childText(element, "Title"),
       abstract: childText(element, "Abstract"),
+      ...(!isWFS && { queryable: wmsQueryable(element) }),
     };
     layerCrs.push(
       isWFS

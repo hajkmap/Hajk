@@ -1,8 +1,14 @@
-import { Checkbox, ListItemText, MenuItem } from "@mui/material";
+import { useId } from "react";
+import {
+  Autocomplete,
+  Checkbox,
+  createFilterOptions,
+  TextField,
+} from "@mui/material";
 import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fetchDescribeFeatureType } from "../../../api/services/describe-feature-type";
-import { SelectWithHelp } from "../../../components/form-components/field-label-with-help";
+import { FieldLabelAbove } from "../../../components/form-components/field-label-with-help";
 import { isGeometryAttribute } from "./sample-data";
 
 interface AttributeMultiSelectProps {
@@ -20,9 +26,12 @@ const splitList = (value: string) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
+const filterAttributes = createFilterOptions<string>();
+
 /**
  * Picks one or more of the layer's attributes. The stored value stays a
- * comma-separated list, which is what the map client reads.
+ * comma-separated list, which is what the map client reads. A name can also be
+ * typed, since the attribute list needs WFS and the map does not.
  */
 export default function AttributeMultiSelect({
   labelKey,
@@ -33,6 +42,7 @@ export default function AttributeMultiSelect({
   onChange,
 }: AttributeMultiSelectProps) {
   const { t } = useTranslation();
+  const id = useId();
   const names = [...new Set(typeNames.filter(Boolean))];
   const queries = useQueries({
     queries: names.map((typeName) => ({
@@ -44,53 +54,72 @@ export default function AttributeMultiSelect({
   });
 
   const selected = splitList(value);
-  const seen = new Set<string>();
-  const attributes: string[] = [];
-  const add = (name: string) => {
-    if (!name || seen.has(name)) return;
-    seen.add(name);
-    attributes.push(name);
-  };
+  const schema = new Set<string>();
   for (const query of queries) {
     for (const attribute of query.data ?? []) {
-      if (!isGeometryAttribute(attribute)) add(attribute.name);
+      if (!isGeometryAttribute(attribute)) schema.add(attribute.name);
     }
   }
-  for (const name of selected) add(name);
+  const options = [...new Set([...schema, ...selected])];
 
   const loading = names.length > 0 && queries.some((query) => query.isLoading);
   const failed =
     names.length > 0 &&
-    queries.every((query) => query.isError || query.data?.length === 0) &&
+    schema.size === 0 &&
     queries.some((query) => query.isError);
 
   return (
-    <SelectWithHelp
-      labelKey={labelKey}
-      helpKey={helpKey}
-      multiple
-      displayEmpty
-      value={selected}
-      onChange={(event) => {
-        const next = event.target.value;
-        const list = typeof next === "string" ? splitList(next) : next;
-        onChange(list.join(", "));
-      }}
-      renderValue={(picked) => (picked as string[]).join(", ")}
-      helperText={
-        failed
-          ? t("layers.featureInfo.attributesFailed")
-          : loading
-            ? t("common.loading")
-            : undefined
-      }
-    >
-      {attributes.map((name) => (
-        <MenuItem key={name} value={name}>
-          <Checkbox checked={selected.includes(name)} size="small" />
-          <ListItemText primary={name} />
-        </MenuItem>
-      ))}
-    </SelectWithHelp>
+    <div>
+      <FieldLabelAbove
+        htmlFor={id}
+        label={String(t(labelKey as never))}
+        help={String(t(helpKey as never))}
+      />
+      <Autocomplete<string, true, false, false>
+        id={id}
+        multiple
+        disableCloseOnSelect
+        autoHighlight
+        size="small"
+        options={options}
+        value={selected}
+        loading={loading}
+        loadingText={t("common.loading")}
+        noOptionsText={t(
+          failed
+            ? "layers.featureInfo.attributesUnavailable"
+            : "layers.featureInfo.attributesEmpty",
+        )}
+        filterOptions={(list, state) => {
+          const filtered = filterAttributes(list, state);
+          const typed = state.inputValue.trim();
+          if (typed && !list.includes(typed)) filtered.push(typed);
+          return filtered;
+        }}
+        onChange={(_, next) =>
+          onChange([...new Set(next.flatMap(splitList))].join(", "))
+        }
+        onKeyDown={(event) => {
+          // The layer form saves on submit.
+          if (event.key === "Enter") event.preventDefault();
+        }}
+        renderOption={({ key, ...props }, option, { selected: checked }) => (
+          <li key={key} {...props}>
+            <Checkbox size="small" checked={checked} sx={{ mr: 1, p: 0.5 }} />
+            {options.includes(option)
+              ? option
+              : t("layers.featureInfo.addAttribute", { name: option })}
+          </li>
+        )}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            helperText={
+              failed ? t("layers.featureInfo.attributesFailed") : undefined
+            }
+          />
+        )}
+      />
+    </div>
   );
 }

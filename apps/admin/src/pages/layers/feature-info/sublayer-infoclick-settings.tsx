@@ -26,6 +26,7 @@ interface SublayerInfoClickSettingsProps {
   onChange: (value: SublayersInfo) => void;
   /** The layer's selected layers in the service. */
   sublayers: string[];
+  serverNotQueryable?: string[];
   serviceUrl: string;
   layerName: string;
   /** The layer-wide template, which the client doesn't use for WMS layers. */
@@ -39,6 +40,7 @@ export default function SublayerInfoClickSettings({
   value,
   onChange,
   sublayers,
+  serverNotQueryable = [],
   serviceUrl,
   layerName,
   unusedLayerTemplate,
@@ -83,6 +85,13 @@ export default function SublayerInfoClickSettings({
           }
         >
           {t("layers.featureInfo.layerTemplateUnused", { count: withoutTemplate.length })}
+        </Alert>
+      )}
+      {serverNotQueryable.length > 0 && (
+        <Alert severity="info">
+          {t("layers.featureInfo.serverNotQueryable", {
+            names: serverNotQueryable.join(", "),
+          })}
         </Alert>
       )}
       <Table size="small" aria-label={t("layers.featureInfo.sublayers")}>
