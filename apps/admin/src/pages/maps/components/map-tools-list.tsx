@@ -502,12 +502,16 @@ function MapToolsList({
     (toolId: number) => {
       for (const zone of TOOL_PLACEMENT_ZONES) {
         const tool = board.columns[zone].find((item) => item.toolId === toolId);
-        if (tool) return tool.title;
+        if (tool) return toolLabels(tool, t).label;
       }
       const catalog = catalogToolsById.get(toolId);
-      return catalog ? getCatalogToolDisplayName(catalog) : String(toolId);
+      if (!catalog) return String(toolId);
+      return toolLabels(
+        { title: getCatalogToolDisplayName(catalog), type: catalog.type },
+        t,
+      ).label;
     },
-    [board.columns, catalogToolsById],
+    [board.columns, catalogToolsById, t],
   );
 
   const warnCannotPlace = useCallback(
