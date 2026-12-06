@@ -11,7 +11,6 @@ import {
   DragIndicator,
   Delete as DeleteIcon,
   AddCircleOutlined as AddChildIcon,
-  Warning as WarningIcon,
   Description as DocumentIcon,
   Map as MapIcon,
   Link as LinkIcon,
@@ -19,7 +18,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { useFolders, useResolveDocumentFolder } from "@/api/documents";
 import type { MenuTreeNode } from "./types";
-import { isNodeValid } from "./utils";
 
 interface MenuTreeNodeProps extends NodeRendererProps<MenuTreeNode> {
   onDelete: (id: string) => void;
@@ -116,20 +114,14 @@ export const MenuTreeNodeRenderer = React.forwardRef<
 ) {
   const { t } = useTranslation();
   const isSelected = node.id === selectedId;
-  const isValid = isNodeValid(node.data);
   const { materialUiIconName } = node.data.data.icon;
-  const { document, folder, maplink, link } = node.data.data;
+  const { document, folder } = node.data.data;
   const title = node.data.data.title || (
     <em style={{ opacity: 0.5 }}>
       {t("tools.documenthandler.menuEditor.untitled")}
     </em>
   );
   const connectionIcon = getConnectionIcon(node.data);
-  const hasConnection =
-    !!document.trim() || !!maplink.trim() || !!link.trim();
-  const invalidNodeWarning = t(
-    "tools.documenthandler.menuEditor.invalidNodeWarning"
-  );
 
   return (
     <Box
@@ -151,9 +143,6 @@ export const MenuTreeNodeRenderer = React.forwardRef<
             ? theme.palette.action.selected
             : theme.palette.action.hover,
         },
-        border: !isValid
-          ? `1px solid ${theme.palette.warning.main}`
-          : "1px solid transparent",
       })}
       onClick={() => node.select()}
     >
@@ -245,39 +234,19 @@ export const MenuTreeNodeRenderer = React.forwardRef<
         )
       )}
 
-      {/* Validation warning */}
-      {!isValid && (
-        <Tooltip title={invalidNodeWarning}>
-          <WarningIcon
-            fontSize="small"
-            color="warning"
-            sx={{ flexShrink: 0 }}
-          />
-        </Tooltip>
-      )}
-
       {/* Actions */}
       <Box
         sx={{ display: "flex", gap: 0, flexShrink: 0 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <Tooltip
-          title={
-            hasConnection
-              ? invalidNodeWarning
-              : t("tools.documenthandler.menuEditor.addChild")
-          }
-        >
-          <span>
-            <IconButton
-              size="small"
-              disabled={hasConnection}
-              onClick={() => onAddChild(node.id)}
-              sx={{ opacity: 0.6, "&:hover": { opacity: 1 } }}
-            >
-              <AddChildIcon fontSize="small" />
-            </IconButton>
-          </span>
+        <Tooltip title={t("tools.documenthandler.menuEditor.addChild")}>
+          <IconButton
+            size="small"
+            onClick={() => onAddChild(node.id)}
+            sx={{ opacity: 0.6, "&:hover": { opacity: 1 } }}
+          >
+            <AddChildIcon fontSize="small" />
+          </IconButton>
         </Tooltip>
         <Tooltip title={t("common.delete")}>
           <IconButton

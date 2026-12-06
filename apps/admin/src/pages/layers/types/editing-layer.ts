@@ -1,3 +1,5 @@
+import { valuesEqual } from "../../../lib/undo/values";
+
 /** Field config persisted in layer.options (legacy wfstlayers shape). */
 export interface EditableFieldConfig {
   index: number;
@@ -13,6 +15,20 @@ export interface EditableFieldConfig {
 
 export interface EditingFieldRow extends EditableFieldConfig {
   editable: boolean;
+  localType: string;
+  type: string;
+}
+
+/** The two lists a layer's fields are saved in. */
+export interface EditingFields {
+  editableFields: EditableFieldConfig[];
+  nonEditableFields: EditableFieldConfig[];
+}
+
+/** A field as the service describes it. */
+interface DescribedField {
+  index: number;
+  name: string;
   localType: string;
   type: string;
 }
@@ -54,12 +70,7 @@ export function editingOptionsFrom(
 }
 
 export function mergeDescribeWithSavedFields(
-  describeProperties: {
-    index: number;
-    name: string;
-    localType: string;
-    type: string;
-  }[],
+  describeProperties: DescribedField[],
   savedEditable: EditableFieldConfig[],
   savedNonEditable: EditableFieldConfig[],
 ): EditingFieldRow[] {
@@ -181,10 +192,7 @@ export const isListTextType = (textType: string | null | undefined) =>
 /** Between the values of a multi-select, as the client stores them. */
 export const LIST_SEPARATOR = ";";
 
-export function splitEditingFields(rows: EditingFieldRow[]): {
-  editableFields: EditableFieldConfig[];
-  nonEditableFields: EditableFieldConfig[];
-} {
+export function splitEditingFields(rows: EditingFieldRow[]): EditingFields {
   const mapRow = (row: EditingFieldRow): EditableFieldConfig => ({
     index: row.index,
     name: row.name,
@@ -201,4 +209,22 @@ export function splitEditingFields(rows: EditingFieldRow[]): {
     editableFields: rows.filter((r) => r.editable).map(mapRow),
     nonEditableFields: rows.filter((r) => !r.editable).map(mapRow),
   };
+}
+
+/**
+ * The lists to keep for the editor's rows. Rows that are the ones the saved
+ * lists give keep the saved lists, so a change put back leaves nothing to
+ * save.
+ */
+export function editingFieldsFromRows(
+  rows: EditingFieldRow[],
+  describeProperties: DescribedField[],
+  saved: EditingFields,
+): EditingFields {
+  const savedRows = mergeDescribeWithSavedFields(
+    describeProperties,
+    saved.editableFields,
+    saved.nonEditableFields,
+  );
+  return valuesEqual(rows, savedRows) ? saved : splitEditingFields(rows);
 }

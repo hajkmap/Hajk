@@ -1954,7 +1954,6 @@
           "emptyPrompt": "The menu is empty. Add an item to get started.",
           "itemCount": "{{count}} items",
           "noSelection": "Select a menu item to edit its properties",
-          "invalidNodeWarning": "A node cannot have both child items and a document/link assigned",
           "untitled": "Untitled",
           "deleteConfirmTitle": "Delete menu item?",
           "deleteConfirmMessage": "You are about to delete \"{{title}}\". This action cannot be undone.",

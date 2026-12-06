@@ -1954,7 +1954,6 @@
           "emptyPrompt": "Menyn är tom. Lägg till en post för att komma igång.",
           "itemCount": "{{count}} poster",
           "noSelection": "Välj en menypost för att redigera dess egenskaper",
-          "invalidNodeWarning": "En nod kan inte ha både underliggande poster och ett dokument/länk tilldelat",
           "untitled": "Namnlös",
           "deleteConfirmTitle": "Ta bort menypost?",
           "deleteConfirmMessage": "Du håller på att ta bort \"{{title}}\". Denna åtgärd kan inte ångras.",

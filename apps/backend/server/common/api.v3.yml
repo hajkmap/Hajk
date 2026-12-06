@@ -1380,6 +1380,10 @@ paths:
       tags:
         - Client-accessible
       summary: Load one document of the map's DocumentHandler from a folder
+      description: >
+        Gives the folder's document. When the folder does not have it, the
+        document is looked up by name across all folders of the map's
+        documenthandler, as when no folder is given.
       parameters:
         - name: mapName
           in: path
@@ -1406,7 +1410,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientDocument"
         404:
-          description: Unknown map, no documenthandler on the map, or unknown folder or document
+          description: Unknown map, no documenthandler on the map, or unknown document
           content:
             application/json:
               schema:

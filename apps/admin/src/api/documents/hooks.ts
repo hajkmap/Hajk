@@ -142,13 +142,11 @@ export function useResolveDocumentFolder(
 
   const resolvedFromSearch = useMemo(() => {
     if (!shouldSearch) return undefined;
-    for (let i = 0; i < folders.length; i++) {
-      const docs = folderQueries[i]?.data;
-      if (docs?.some((doc) => doc.name === trimmedDoc)) {
-        return folders[i].name;
-      }
-    }
-    return undefined;
+    const holders = folders.filter((_, i) =>
+      folderQueries[i]?.data?.some((doc) => doc.name === trimmedDoc)
+    );
+    // The backend serves the document from the lowest folder id that has it.
+    return holders.sort((a, b) => a.id - b.id)[0]?.name;
   }, [shouldSearch, folderQueries, folders, trimmedDoc]);
 
   const effectiveFolder =

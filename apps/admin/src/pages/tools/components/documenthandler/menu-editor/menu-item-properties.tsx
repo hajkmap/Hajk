@@ -6,7 +6,6 @@ import {
   Typography,
   IconButton,
   Tooltip,
-  Alert,
   Divider,
   Select,
   MenuItem,
@@ -19,12 +18,11 @@ import {
   Description as DescriptionIcon,
   OpenInNew as OpenInNewIcon,
 } from "@mui/icons-material";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import FormColorPicker from "@/components/form-components/form-color-picker";
 import { FieldHelpTooltip } from "@/components/form-components/field-help-tooltip";
 import type { MenuConfigItem, MenuTreeNode } from "./types";
-import { isNodeValid, updateNodeById } from "./utils";
+import { updateNodeById } from "./utils";
 import {
   useFolders,
   useDocuments,
@@ -59,18 +57,6 @@ export function MenuItemProperties({
   );
   const { data: documents = [] } = useDocuments(toolId, effectiveFolder);
 
-  useEffect(() => {
-    if (!node || !effectiveFolder || node.userTouchedFolder) return;
-    if ((node.data.folder ?? "").trim() === effectiveFolder) return;
-
-    const next = updateNodeById(tree, node.id, (n) => ({
-      ...n,
-      hadFolder: true,
-      data: { ...n.data, folder: effectiveFolder },
-    }));
-    onNodeChange(next);
-  }, [node, effectiveFolder, tree, onNodeChange]);
-
   if (!node) {
     return (
       <Box
@@ -91,7 +77,6 @@ export function MenuItemProperties({
   }
 
   const selectedNode = node;
-  const valid = isNodeValid(selectedNode);
   const d = selectedNode.data;
   const hasChildren = selectedNode.children.length > 0;
 
@@ -120,12 +105,6 @@ export function MenuItemProperties({
 
   return (
     <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-      {!valid && (
-        <Alert severity="warning" sx={{ mb: 1 }}>
-          {t("tools.documenthandler.menuEditor.invalidNodeWarning")}
-        </Alert>
-      )}
-
       {/* Title */}
       <TextField
         label={t("tools.documenthandler.menuEditor.fields.title")}
@@ -260,7 +239,12 @@ export function MenuItemProperties({
             <Select
               label={t("tools.documenthandler.menuEditor.fields.document")}
               value={d.document}
-              onChange={(e) => patch({ document: e.target.value })}
+              onChange={(e) =>
+                patch(
+                  { folder: folderValue, document: e.target.value },
+                  { userTouchedFolder: true, hadFolder: true },
+                )
+              }
             >
               <MenuItem value="">
                 <em>

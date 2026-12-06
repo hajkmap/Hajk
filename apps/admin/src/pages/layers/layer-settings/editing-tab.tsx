@@ -119,6 +119,10 @@ export default function EditingTab({
   );
   const editableFields = fieldsOf(editableFieldsValue);
   const nonEditableFields = fieldsOf(nonEditableFieldsValue);
+  const savedFields = {
+    editableFields: fieldsOf(layer.options?.editableFields),
+    nonEditableFields: fieldsOf(layer.options?.nonEditableFields),
+  };
 
   return (
     <SearchablePanel
@@ -151,8 +155,9 @@ export default function EditingTab({
                 });
               });
             }}
-            savedEditableFields={editableFields}
-            savedNonEditableFields={nonEditableFields}
+            editableFields={editableFields}
+            nonEditableFields={nonEditableFields}
+            savedFields={savedFields}
             onFieldsChange={(editable, nonEditable) => {
               setValue("options.editableFields", editable, {
                 shouldDirty: true,

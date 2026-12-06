@@ -33,9 +33,19 @@ function fromNode(node: MenuTreeNode): MenuConfigItem {
     node.hadExpandedSubMenu || node.userTouchedExpandedSubMenu;
 
   if (node.originalKeyOrder) {
-    // Preserve the original key order for byte-identical round-trips.
+    // Preserve the original key order for byte-identical round-trips. A key
+    // the item lacked takes the place it has in a newly created item.
+    const keys = [...node.originalKeyOrder];
+    if (emitFolder && !keys.includes("folder")) {
+      keys.splice(keys.indexOf("title") + 1, 0, "folder");
+    }
+    if (!keys.includes("menu")) keys.push("menu");
+    if (emitExpandedSubMenu && !keys.includes("expandedSubMenu")) {
+      keys.push("expandedSubMenu");
+    }
+
     const result: Record<string, unknown> = {};
-    for (const key of node.originalKeyOrder) {
+    for (const key of keys) {
       if (key === "menu") {
         result.menu = childItems;
       } else if (key === "folder" && !emitFolder) {
@@ -45,10 +55,6 @@ function fromNode(node: MenuTreeNode): MenuConfigItem {
       } else {
         result[key] = node.data[key as keyof MenuConfigItem];
       }
-    }
-    // Ensure menu is present even if it wasn't in the original key order
-    if (!("menu" in result)) {
-      result.menu = childItems;
     }
     return result as unknown as MenuConfigItem;
   }
@@ -120,18 +126,6 @@ export function createNewNode(): MenuTreeNode {
     originalKeyOrder: null,
     children: [],
   };
-}
-
-// ---------------------------------------------------------------------------
-// Validation — mirrors legacy menuEditorModel.isSelectionValid
-// ---------------------------------------------------------------------------
-
-export function isNodeValid(node: MenuTreeNode): boolean {
-  const { document, maplink, link } = node.data;
-  if ((document || maplink || link) && node.children.length > 0) {
-    return false;
-  }
-  return true;
 }
 
 // ---------------------------------------------------------------------------

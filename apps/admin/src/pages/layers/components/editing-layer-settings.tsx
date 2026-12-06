@@ -19,10 +19,13 @@ import FormFieldGrid, {
 import { TextFieldWithHelp } from "../../../components/form-components/field-label-with-help";
 import {
   EditingOptions,
+  editingFieldsFromRows,
   mergeDescribeWithSavedFields,
-  splitEditingFields,
 } from "../types/editing-layer";
-import type { EditableFieldConfig } from "../types/editing-layer";
+import type {
+  EditableFieldConfig,
+  EditingFields,
+} from "../types/editing-layer";
 import { useLayerFieldLabels } from "../use-layer-field-labels";
 import EditingFieldsEditor from "./editing-fields-editor";
 
@@ -54,8 +57,10 @@ interface EditingLayerSettingsProps {
   onGeometryFieldChange: (value: string) => void;
   options: EditingOptions;
   onOptionsChange: (value: EditingOptions) => void;
-  savedEditableFields: EditableFieldConfig[];
-  savedNonEditableFields: EditableFieldConfig[];
+  editableFields: EditableFieldConfig[];
+  nonEditableFields: EditableFieldConfig[];
+  /** The layer's own lists, as saved. */
+  savedFields: EditingFields;
   onFieldsChange: (
     editable: EditableFieldConfig[],
     nonEditable: EditableFieldConfig[],
@@ -69,8 +74,9 @@ export default function EditingLayerSettings({
   onGeometryFieldChange,
   options,
   onOptionsChange,
-  savedEditableFields,
-  savedNonEditableFields,
+  editableFields,
+  nonEditableFields,
+  savedFields,
   onFieldsChange,
 }: EditingLayerSettingsProps) {
   const { t } = useTranslation();
@@ -91,10 +97,10 @@ export default function EditingLayerSettings({
     if (!describeProperties) return [];
     return mergeDescribeWithSavedFields(
       describeProperties,
-      savedEditableFields,
-      savedNonEditableFields,
+      editableFields,
+      nonEditableFields,
     );
-  }, [describeProperties, savedEditableFields, savedNonEditableFields]);
+  }, [describeProperties, editableFields, nonEditableFields]);
 
   const optionCheckbox = (
     field: EditingCheckboxOption,
@@ -205,9 +211,12 @@ export default function EditingLayerSettings({
               rows={fieldRows}
               idField={options.idField}
               onRowsChange={(rows) => {
-                const { editableFields, nonEditableFields } =
-                  splitEditingFields(rows);
-                onFieldsChange(editableFields, nonEditableFields);
+                const fields = editingFieldsFromRows(
+                  rows,
+                  describeProperties ?? [],
+                  savedFields,
+                );
+                onFieldsChange(fields.editableFields, fields.nonEditableFields);
               }}
               onIdFieldChange={(idField) =>
                 onOptionsChange({ ...options, idField })

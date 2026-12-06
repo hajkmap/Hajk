@@ -50,6 +50,20 @@ function uniqueMenuDocuments(menu: unknown): MenuDocument[] {
   return result;
 }
 
+/**
+ * The document a menu item names, among documents sorted by folderId: the one
+ * in the named folder when that folder has it, and otherwise the first by
+ * name. A document moved to another folder is found where it is now.
+ */
+function documentFor<T extends { name: string; folder: { name: string } }>(
+  docs: T[],
+  folderName: string | null,
+  name: string
+): T | undefined {
+  const named = docs.filter((doc) => doc.name === name);
+  return named.find((doc) => doc.folder.name === folderName) ?? named[0];
+}
+
 const logger = log4js.getLogger("service.v3.document");
 
 class DocumentService {
@@ -342,22 +356,12 @@ class DocumentService {
   }
 
   async loadDocumentForClient(toolInstanceId: number, folderName: string | null, docName: string) {
-    let folder;
-    if (folderName) {
-      folder = await this.#requireFolder(toolInstanceId, folderName);
-    } else {
-      // Root-level load — no folder required. All documents now live in a folder,
-      // so search by name across all folders for this tool; pick the lowest folderId
-      // for a stable result when the same name appears in multiple folders.
-      folder = null;
-    }
-
-    const doc = await prisma.document.findFirst({
-      where: folder
-        ? { toolInstanceId, folderId: folder.id, name: docName }
-        : { toolInstanceId, name: docName },
-      ...(folder === null && { orderBy: { folderId: "asc" } }),
+    const docs = await prisma.document.findMany({
+      where: { toolInstanceId, name: docName },
+      include: { folder: { select: { name: true } } },
+      orderBy: { folderId: "asc" },
     });
+    const doc = documentFor(docs, folderName, docName);
 
     if (!doc) {
       throw new HajkError(
@@ -393,11 +397,7 @@ class DocumentService {
     const documents = items.map(({ folder, name }) => {
       const label = `${folder && `${folder}/`}${name}`;
       try {
-        // With a folder: that folder's document. Without one: the first by name,
-        // lowest folderId, the same rule as loadDocumentForClient's root load.
-        const doc = docs.find(
-          (d) => d.name === name && (!folder || d.folder.name === folder)
-        );
+        const doc = documentFor(docs, folder, name);
         if (!doc) {
           return {
             folder,

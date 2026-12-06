@@ -27,6 +27,8 @@ import { SettingsTabPanel } from "../components/documenthandler/settings/setting
 import { useDocumentById } from "../../../api/documents";
 import { getDocuments } from "../../../api/documents/requests";
 import FormPanel from "../../../components/form-components/form-panel";
+import { useSettingsSearchTerm } from "../../../components/form-components/settings-search";
+import { SettingsSearchTermProvider } from "../../../components/form-components/settings-search-context";
 
 // The editor dialog pulls in the rich-text editor, so it is loaded only when a
 // document is opened.
@@ -122,7 +124,11 @@ export default function DocumentHandlerRenderer({
   const control = parentControl ?? localForm.control;
   const setValue = parentSetValue ?? localForm.setValue;
 
-  const activeTab: ActiveTab = isActiveTab(section) ? section : "settings";
+  // The search covers the settings. The menu and the documents are content,
+  // outside the search, so its tab shows the settings without the tabs.
+  const searching = useSettingsSearchTerm() !== null;
+  const activeTab: ActiveTab =
+    !searching && isActiveTab(section) ? section : "settings";
   // Tabs are mounted the first time they are opened and then kept mounted, so
   // the heavy Menu and Documents trees aren't built for tabs nobody opens.
   // Mounting runs in a transition: the tab switches at once and shows a
@@ -220,17 +226,19 @@ export default function DocumentHandlerRenderer({
 
   return (
     <>
-      <Box sx={{ mb: 2 }}>
-        <Tabs
-          value={activeTab}
-          onChange={(_, value) => onSectionChange(value as ActiveTab)}
-          sx={{ flex: 1 }}
-        >
-          {tabs.map((tab) => (
-            <Tab key={tab.key} value={tab.key} label={tab.label} />
-          ))}
-        </Tabs>
-      </Box>
+      {!searching && (
+        <Box sx={{ mb: 2 }}>
+          <Tabs
+            value={activeTab}
+            onChange={(_, value) => onSectionChange(value as ActiveTab)}
+            sx={{ flex: 1 }}
+          >
+            {tabs.map((tab) => (
+              <Tab key={tab.key} value={tab.key} label={tab.label} />
+            ))}
+          </Tabs>
+        </Box>
+      )}
 
       {/* Settings tab */}
       <Box sx={{ display: activeTab === "settings" ? "block" : "none" }}>
@@ -241,35 +249,37 @@ export default function DocumentHandlerRenderer({
         />
       </Box>
 
-      {/* Menu settings tab */}
-      <Box sx={{ display: activeTab === "menuSettings" ? "block" : "none" }}>
-        <MenuTab
-          control={control}
-          toolId={toolId}
-          mounted={visitedTabs.has("menuSettings")}
-          onOpenDocument={handleOpenDocument}
-        />
-      </Box>
+      <SettingsSearchTermProvider term={null}>
+        {/* Menu settings tab */}
+        <Box sx={{ display: activeTab === "menuSettings" ? "block" : "none" }}>
+          <MenuTab
+            control={control}
+            toolId={toolId}
+            mounted={visitedTabs.has("menuSettings")}
+            onOpenDocument={handleOpenDocument}
+          />
+        </Box>
 
-      {/* Documents tab */}
-      <Box sx={{ display: activeTab === "documents" ? "block" : "none" }}>
-        <FormPanel
-          title={t("tools.documenthandler.documents.tabLabel")}
-          hideTitle
-        >
-          {visitedTabs.has("documents") ? (
-            <MemoDocumentsTabPanel
-              key={toolId ?? "none"}
-              toolId={toolId}
-              openDocument={openDocument}
-              onOpenDocument={handleOpenDocument}
-              onCloseDocument={handleCloseDocument}
-            />
-          ) : (
-            <TabLoading />
-          )}
-        </FormPanel>
-      </Box>
+        {/* Documents tab */}
+        <Box sx={{ display: activeTab === "documents" ? "block" : "none" }}>
+          <FormPanel
+            title={t("tools.documenthandler.documents.tabLabel")}
+            hideTitle
+          >
+            {visitedTabs.has("documents") ? (
+              <MemoDocumentsTabPanel
+                key={toolId ?? "none"}
+                toolId={toolId}
+                openDocument={openDocument}
+                onOpenDocument={handleOpenDocument}
+                onCloseDocument={handleCloseDocument}
+              />
+            ) : (
+              <TabLoading />
+            )}
+          </FormPanel>
+        </Box>
+      </SettingsSearchTermProvider>
 
       {toolId !== undefined && openDocument && (
         <Suspense
