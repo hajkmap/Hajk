@@ -36,6 +36,9 @@ import {
   validateTemplate,
 } from "../feature-info/template-validation";
 import { useLayerFieldLabels } from "../use-layer-field-labels";
+import LegendPreview, {
+  type LegendSource,
+} from "../components/legend-preview";
 import AttributeField from "./attribute-field";
 import InfoClickFormatSort from "./infoclick-format-sort";
 import type { SettingsSearchProps } from "./settings-search-props";
@@ -85,6 +88,14 @@ export default function InfoClickPanel({
   }) as string | undefined;
   const serviceUrl = service?.url ?? "";
   const isLayerTarget = target === "layer";
+  const legendUrl = String(
+    useWatch({ control, name: "legendUrl" }) ?? "",
+  ).trim();
+  const legendIcon = String(
+    useWatch({ control, name: "legendIconUrl" }) ?? "",
+  ).trim();
+  const legendSource: LegendSource = legendIcon ? "icon" : "custom";
+  const legendPreview = legendIcon || legendUrl;
 
   return (
     <SearchablePanel
@@ -365,6 +376,14 @@ export default function InfoClickPanel({
                         />
                       </FormFieldRow>
                     </SettingsSearchField>
+                    {legendPreview && (
+                      <FormFieldRow>
+                        <LegendPreview
+                          src={legendPreview}
+                          source={legendSource}
+                        />
+                      </FormFieldRow>
+                    )}
                   </>
                 )}
               </>

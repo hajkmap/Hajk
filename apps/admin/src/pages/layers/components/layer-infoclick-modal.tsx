@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Grid from "@mui/material/Grid";
 import {
   Alert,
@@ -14,10 +14,10 @@ import {
   Typography,
 } from "@mui/material";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import { useTranslation } from "react-i18next";
 import FormPanel from "../../../components/form-components/form-panel";
 import FileUrlField from "./file-url-field";
+import LegendPreview, { type LegendSource } from "./legend-preview";
 import AttributeMultiSelect from "../feature-info/attribute-multi-select";
 import {
   InlineLabelWithHelp,
@@ -53,80 +53,13 @@ interface LayerInfoClickModalProps {
   availableStyles?: { name: string }[];
   /** WMS service URL, for previewing the legend the map client fetches. */
   serviceUrl?: string;
-}
-
-/** The GetLegendGraphic request the map client makes when no legend is set. */
-function automaticLegendUrl(serviceUrl: string, layer: string, style: string) {
-  const glue = serviceUrl.includes("?") ? "&" : "?";
-  return `${serviceUrl}${glue}SERVICE=WMS&REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${encodeURIComponent(layer)}&STYLE=${encodeURIComponent(style)}`;
-}
-
-type LegendSource = "icon" | "custom" | "automatic";
-
-const LEGEND_PREVIEW_CAPTION: Record<LegendSource, string> = {
-  icon: "layers.legendPreviewIcon",
-  custom: "layers.legendPreviewCustom",
-  automatic: "layers.legendPreviewAutomatic",
-};
-
-function LegendPreview({ src, source }: { src: string; source: LegendSource }) {
-  const { t } = useTranslation();
-  const [status, setStatus] = useState<"loading" | "ok" | "failed">("loading");
-
-  return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" component="p">
-        {t(LEGEND_PREVIEW_CAPTION[source])}
-      </Typography>
-      <Box
-        sx={{
-          mt: 0.5,
-          p: 1,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 1,
-          display: "inline-block",
-          minWidth: 120,
-          maxWidth: "100%",
-          maxHeight: 240,
-          overflow: "auto",
-          bgcolor: "#fff",
-        }}
-      >
-        {status === "failed" ? (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 1,
-              maxWidth: 240,
-              color: "warning.dark",
-            }}
-          >
-            <WarningAmberOutlinedIcon fontSize="small" sx={{ mt: "1px" }} />
-            <Typography variant="body2">
-              {t(
-                source === "automatic"
-                  ? "layers.legendPreviewAutomaticFailed"
-                  : "layers.legendPreviewFailed",
-              )}
-            </Typography>
-          </Box>
-        ) : (
-          <img
-            src={src}
-            alt={t("layers.legend")}
-            style={{
-              display: status === "ok" ? "block" : "none",
-              maxWidth: "100%",
-            }}
-            onLoad={() => setStatus("ok")}
-            onError={() => setStatus("failed")}
-          />
-        )}
-      </Box>
-    </Box>
-  );
+  /**
+   * The layer has one sublayer. The map then ignores this sublayer's own
+   * legend and shows the layer's legend from the display tab instead.
+   */
+  singleSublayer?: boolean;
+  /** The layer's legend, which the map shows for a sublayer without its own. */
+  layerLegendUrl?: string;
 }
 
 const toFormValues = (values?: LayerInfoClickModalValues): FormValues => ({
@@ -153,6 +86,8 @@ export default function LayerInfoClickModal({
   initialValues,
   availableStyles = [],
   serviceUrl = "",
+  singleSublayer = false,
+  layerLegendUrl = "",
 }: LayerInfoClickModalProps) {
   const { t } = useTranslation();
   const {
@@ -176,11 +111,17 @@ export default function LayerInfoClickModal({
 
   const legendUrl = useWatch({ control, name: "legendUrl" }).trim();
   const legendIcon = useWatch({ control, name: "legendIcon" }).trim();
-  const style = useWatch({ control, name: "style" });
-  const previewSrc =
-    legendIcon ||
-    legendUrl ||
-    (serviceUrl ? automaticLegendUrl(serviceUrl, layerName, style) : "");
+  const layerLegend = layerLegendUrl.trim();
+  const inheritedLegend = singleSublayer ? "" : layerLegend;
+  // The automatic legend from the service is previewed on the display tab.
+  // Here the preview shows the sublayer's own image, or the layer's legend
+  // when the map uses that instead.
+  const previewSource: LegendSource = legendIcon
+    ? "icon"
+    : legendUrl
+      ? "custom"
+      : "layer";
+  const previewSrc = legendIcon || legendUrl || inheritedLegend;
 
   const onSubmit = (data: FormValues) => {
     if (isDirty) {
@@ -277,41 +218,52 @@ export default function LayerInfoClickModal({
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {t("layers.legendIntro")}
             </Typography>
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, md: 7 }}>
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <FileUrlField
-                    labelKey="layers.legend"
-                    helpKey="layers.help.sublayerLegend"
-                    helperText={t("layers.sublayerLegendHelper")}
-                    registration={register("legendUrl")}
-                    onFile={(name) =>
-                      setValue("legendUrl", name, { shouldDirty: true })
-                    }
-                  />
-                  <FileUrlField
-                    labelKey="layers.legendIcon"
-                    helpKey="layers.help.sublayerLegendIcon"
-                    helperText={t("layers.sublayerLegendIconHelper")}
-                    registration={register("legendIcon")}
-                    onFile={(name) =>
-                      setValue("legendIcon", name, { shouldDirty: true })
-                    }
-                  />
-                </Box>
-              </Grid>
-              {previewSrc && (
-                <Grid size={{ xs: 12, md: 5 }}>
-                  <LegendPreview
-                    key={previewSrc}
-                    src={previewSrc}
-                    source={
-                      legendIcon ? "icon" : legendUrl ? "custom" : "automatic"
-                    }
-                  />
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 7 }}>
+                  <Box
+                    sx={{ display: "flex", flexDirection: "column", gap: 2 }}
+                  >
+                    <FileUrlField
+                      labelKey="layers.legend"
+                      helpKey="layers.help.sublayerLegend"
+                      placeholder={inheritedLegend || undefined}
+                      helperText={t(
+                        singleSublayer
+                          ? "layers.sublayerLegendUnusedHelper"
+                          : inheritedLegend
+                            ? "layers.sublayerLegendFromLayerHelper"
+                            : "layers.sublayerLegendHelper",
+                      )}
+                      registration={register("legendUrl")}
+                      onFile={(name) =>
+                        setValue("legendUrl", name, { shouldDirty: true })
+                      }
+                    />
+                    <FileUrlField
+                      labelKey="layers.legendIcon"
+                      helpKey="layers.help.sublayerLegendIcon"
+                      helperText={t(
+                        singleSublayer
+                          ? "layers.sublayerLegendIconUnusedHelper"
+                          : "layers.sublayerLegendIconHelper",
+                      )}
+                      registration={register("legendIcon")}
+                      onFile={(name) =>
+                        setValue("legendIcon", name, { shouldDirty: true })
+                      }
+                    />
+                  </Box>
                 </Grid>
-              )}
-            </Grid>
+                {previewSrc && (
+                  <Grid size={{ xs: 12, md: 5 }}>
+                    <LegendPreview
+                      key={previewSrc}
+                      src={previewSrc}
+                      source={previewSource}
+                    />
+                  </Grid>
+                )}
+              </Grid>
           </FormPanel>
 
           <FormPanel title={t("common.infoclick")}>

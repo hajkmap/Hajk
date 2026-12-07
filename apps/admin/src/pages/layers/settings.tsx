@@ -599,6 +599,9 @@ export default function LayerSettings() {
                     layerCategory === "display"
                   }
                   showWmsDisplayOptions={showWmsDisplayOptions}
+                  legendLayerName={
+                    chosen.typeNames.length === 1 ? chosen.typeNames[0] : ""
+                  }
                   showDisplayRequestOptions={
                     settingsVisibility.showDisplayRequestOptions
                   }
@@ -688,6 +691,8 @@ export default function LayerSettings() {
         onClose={infoClickModal.close}
         onSave={infoClickModal.apply}
         initialValues={infoClickModal.initialValues}
+        singleSublayer={chosen.typeNames.length === 1}
+        layerLegendUrl={infoClickModal.layerLegendUrl}
         serviceUrl={service?.url ?? ""}
         availableStyles={
           infoClickModal.layerName && getCapStyles[infoClickModal.layerName]

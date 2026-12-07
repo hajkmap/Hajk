@@ -41,6 +41,7 @@ interface DisplayTabProps {
   isWmsLayer: boolean;
   showWmsDisplayOptions: boolean;
   showDisplayRequestOptions: boolean;
+  legendLayerName?: string;
   undo: UndoControls;
 }
 
@@ -59,6 +60,7 @@ export default function DisplayTab({
   isWmsLayer,
   showWmsDisplayOptions,
   showDisplayRequestOptions,
+  legendLayerName = "",
   undo,
 }: DisplayTabProps) {
   const { t } = useTranslation();
@@ -97,6 +99,8 @@ export default function DisplayTab({
         isVectorLayer={isVectorLayer}
         isWmsLayer={isWmsLayer}
         showWmsDisplayOptions={showWmsDisplayOptions}
+        serviceUrl={serviceUrl}
+        legendLayerName={legendLayerName}
       />
 
       {showDisplayRequestOptions && (

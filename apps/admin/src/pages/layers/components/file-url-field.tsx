@@ -8,12 +8,14 @@ export default function FileUrlField({
   labelKey,
   helpKey,
   helperText,
+  placeholder,
   registration,
   onFile,
 }: {
   labelKey: string;
   helpKey: string;
   helperText?: string;
+  placeholder?: string;
   registration: UseFormRegisterReturn;
   onFile: (fileName: string) => void;
 }) {
@@ -34,6 +36,7 @@ export default function FileUrlField({
           variant="outlined"
           fullWidth
           helperText={helperText}
+          placeholder={placeholder}
           sx={{ flex: "1 1 200px", minWidth: 0 }}
           {...registration}
         />

@@ -1,6 +1,7 @@
 import { FormGroup, MenuItem } from "@mui/material";
 import {
   Controller,
+  useWatch,
   type Control,
   type FieldErrors,
   type FieldValues,
@@ -20,6 +21,10 @@ import { SettingsSearchField } from "../../../components/form-components/searcha
 import SearchablePanel from "../../../components/form-components/searchable-panel";
 import { useSettingsSearchLabels } from "../../../hooks/use-settings-search-labels";
 import FileUrlField from "../components/file-url-field";
+import LegendPreview, {
+  automaticLegendUrl,
+  type LegendSource,
+} from "../components/legend-preview";
 import CheckboxField from "./checkbox-field";
 import type { SettingsSearchProps } from "./settings-search-props";
 
@@ -34,6 +39,8 @@ interface DisplaySettingsPanelProps {
   isVectorLayer: boolean;
   isWmsLayer: boolean;
   showWmsDisplayOptions: boolean;
+  serviceUrl?: string;
+  legendLayerName?: string;
 }
 
 export default function DisplaySettingsPanel({
@@ -47,9 +54,29 @@ export default function DisplaySettingsPanel({
   isVectorLayer,
   isWmsLayer,
   showWmsDisplayOptions,
+  serviceUrl = "",
+  legendLayerName = "",
 }: DisplaySettingsPanelProps) {
   const showRotateMap = isWmsLayer || isVectorLayer;
   const { t } = useTranslation();
+  const legendUrl = String(
+    useWatch({ control, name: "legendUrl" }) ?? "",
+  ).trim();
+  const legendIcon = String(
+    useWatch({ control, name: "legendIconUrl" }) ?? "",
+  ).trim();
+  const style = String(useWatch({ control, name: "style" }) ?? "");
+  const legendSource: LegendSource = legendIcon
+    ? "icon"
+    : legendUrl
+      ? "custom"
+      : "automatic";
+  const legendPreview =
+    legendIcon ||
+    legendUrl ||
+    (isWmsLayer && serviceUrl && legendLayerName
+      ? automaticLegendUrl(serviceUrl, legendLayerName, style)
+      : "");
   const settingsSearchLabels = useSettingsSearchLabels();
 
   return (
@@ -228,44 +255,6 @@ export default function DisplaySettingsPanel({
               </FormFieldRow>
             </SettingsSearchField>
           )}
-          {isWmtsLayer && (
-            <>
-              <SettingsSearchField
-                labelKeys={["layers.legend"]}
-                fields={["legendUrl"]}
-                synonyms={["teckenförklaring", "legend"]}
-                {...search}
-              >
-                <FormFieldRow newRow>
-                  <FileUrlField
-                    labelKey="layers.legend"
-                    helpKey="layers.help.legend"
-                    registration={register("legendUrl")}
-                    onFile={(name) =>
-                      setValue("legendUrl", name, { shouldDirty: true })
-                    }
-                  />
-                </FormFieldRow>
-              </SettingsSearchField>
-              <SettingsSearchField
-                labelKeys={["layers.legendIcon"]}
-                fields={["legendIconUrl"]}
-                synonyms={["teckenförklaringsikon", "legendIcon"]}
-                {...search}
-              >
-                <FormFieldRow newRow>
-                  <FileUrlField
-                    labelKey="layers.legendIcon"
-                    helpKey="layers.help.legendIcon"
-                    registration={register("legendIconUrl")}
-                    onFile={(name) =>
-                      setValue("legendIconUrl", name, { shouldDirty: true })
-                    }
-                  />
-                </FormFieldRow>
-              </SettingsSearchField>
-            </>
-          )}
           {showRotateMap && (
             <SettingsSearchField
               labelKeys={["layers.rotateMap"]}
@@ -331,6 +320,49 @@ export default function DisplaySettingsPanel({
               </FormGroup>
             </FormFieldRow>
           </SettingsSearchField>
+          {(isWmtsLayer || isWmsLayer) && (
+            <>
+              <SettingsSearchField
+                labelKeys={["layers.legend"]}
+                fields={["legendUrl"]}
+                synonyms={["teckenförklaring", "legend"]}
+                {...search}
+              >
+                <FormFieldRow>
+                  <FileUrlField
+                    labelKey="layers.legend"
+                    helpKey="layers.help.legend"
+                    registration={register("legendUrl")}
+                    onFile={(name) =>
+                      setValue("legendUrl", name, { shouldDirty: true })
+                    }
+                  />
+                </FormFieldRow>
+              </SettingsSearchField>
+              <SettingsSearchField
+                labelKeys={["layers.legendIcon"]}
+                fields={["legendIconUrl"]}
+                synonyms={["teckenförklaringsikon", "legendIcon"]}
+                {...search}
+              >
+                <FormFieldRow>
+                  <FileUrlField
+                    labelKey="layers.legendIcon"
+                    helpKey="layers.help.legendIcon"
+                    registration={register("legendIconUrl")}
+                    onFile={(name) =>
+                      setValue("legendIconUrl", name, { shouldDirty: true })
+                    }
+                  />
+                </FormFieldRow>
+              </SettingsSearchField>
+              {legendPreview && (
+                <FormFieldRow newRow>
+                  <LegendPreview src={legendPreview} source={legendSource} />
+                </FormFieldRow>
+              )}
+            </>
+          )}
         </FormFieldGrid>
       </FormPanel>
     </SearchablePanel>

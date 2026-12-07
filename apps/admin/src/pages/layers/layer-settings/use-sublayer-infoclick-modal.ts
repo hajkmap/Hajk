@@ -76,6 +76,7 @@ export function useSublayerInfoClickModal({
 
   const row: Record<string, unknown> = currentSublayers()[layerName] ?? {};
   const text = (key: string) => (typeof row[key] === "string" ? row[key] : "");
+  const layerLegend = getValues("legendUrl");
   const initialValues = {
     caption: text("caption"),
     legendUrl: text("legend"),
@@ -92,5 +93,13 @@ export function useSublayerInfoClickModal({
     searchGeometryField: text("searchGeometryField"),
   };
 
-  return { open, layerName, openFor, close, apply, initialValues };
+  return {
+    open,
+    layerName,
+    openFor,
+    close,
+    apply,
+    initialValues,
+    layerLegendUrl: typeof layerLegend === "string" ? layerLegend : "",
+  };
 }
