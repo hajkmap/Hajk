@@ -153,8 +153,13 @@ export default function FeatureInfoDesigner({
     [selectedSample, exampleProperties, attributesQuery.data],
   );
 
+  // An empty list says nothing about the layer, so no attribute is flagged
+  // as missing then.
   const attributeNames = useMemo(
-    () => attributesQuery.data?.map((a) => a.name),
+    () =>
+      attributesQuery.data?.length
+        ? attributesQuery.data.map((a) => a.name)
+        : undefined,
     [attributesQuery.data],
   );
   const issues = useMemo(
@@ -279,6 +284,7 @@ export default function FeatureInfoDesigner({
           <Box sx={fillInnerSx}>
             <FeatureInfoAttributes
               attributes={canQuery ? attributesQuery.data : NO_ATTRIBUTES}
+              layerChosen={canQuery}
               isLoading={attributesQuery.isLoading}
               isError={attributesQuery.isError}
               onRetry={retryAttributes}

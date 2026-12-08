@@ -160,7 +160,8 @@ export default function InfoClickPanel({
                     : isSearchLayer
                       ? "layers.featureInfo.howItWorksSearch"
                       : "layers.featureInfo.howItWorksWmsSingle",
-                )}
+                )}{" "}
+                {t("layers.featureInfo.attributesMayBeMissing")}
               </Alert>
             </FormFieldRow>
             {target === "sublayers" && (

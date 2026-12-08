@@ -29,6 +29,8 @@ import {
 
 interface FeatureInfoAttributesProps {
   attributes: DescribeFeatureProperty[] | undefined;
+  /** A layer is chosen, so an empty list means the service listed none. */
+  layerChosen?: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -64,6 +66,7 @@ export default memo(FeatureInfoAttributes);
 
 function FeatureInfoAttributes({
   attributes,
+  layerChosen = false,
   isLoading,
   isError,
   onRetry,
@@ -218,7 +221,11 @@ function FeatureInfoAttributes({
         {visible.map(renderItem)}
         {!isLoading && !isError && attributes?.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>
-            {t("layers.featureInfo.noAttributes")}
+            {t(
+              layerChosen
+                ? "layers.featureInfo.noAttributesListed"
+                : "layers.featureInfo.noAttributes",
+            )}
           </Typography>
         )}
       </List>
