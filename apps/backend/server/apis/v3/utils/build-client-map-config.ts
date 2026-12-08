@@ -19,9 +19,7 @@ import type {
 import { activeLayerInstanceWhere } from "./layer-instance.ts";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null && typeof value === "object" && !Array.isArray(value)
-  );
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -156,9 +154,7 @@ function translateMapOptionsToClient(
     logo: logoLight,
     logoLight,
     logoDark: toStringOrUndefined(options.logoDark),
-    geoserverLegendOptions: toStringOrUndefined(
-      options.geoserverLegendOptions
-    ),
+    geoserverLegendOptions: toStringOrUndefined(options.geoserverLegendOptions),
     crossOrigin: toStringOrUndefined(options.crossOrigin),
 
     // Controls
@@ -179,9 +175,7 @@ function translateMapOptionsToClient(
     drawerVisible: toBoolOrUndefined(options.drawerVisible),
     drawerVisibleMobile: toBoolOrUndefined(options.drawerVisibleMobile),
     drawerPermanent: toBoolOrUndefined(options.drawerPermanent),
-    activeDrawerOnStart: toStringOrUndefined(
-      options.activeDrawerOnStart
-    ),
+    activeDrawerOnStart: toStringOrUndefined(options.activeDrawerOnStart),
     drawerTitle: toStringOrUndefined(options.drawerTitle),
     drawerButtonTitle: toStringOrUndefined(options.drawerButtonTitle),
     drawerButtonIcon: toStringOrUndefined(options.drawerButtonIcon),
@@ -206,9 +200,7 @@ function translateMapOptionsToClient(
     defaultCookieNoticeMessage: toStringOrUndefined(
       options.defaultCookieNoticeMessage
     ),
-    defaultCookieNoticeUrl: toStringOrUndefined(
-      options.defaultCookieNoticeUrl
-    ),
+    defaultCookieNoticeUrl: toStringOrUndefined(options.defaultCookieNoticeUrl),
 
     // Introduction guide
     introductionEnabled: toBoolOrUndefined(options.introductionEnabled),
@@ -277,6 +269,40 @@ export async function resolveClientDocumentHandler(
   }
 
   return { toolInstanceId: entry.tool.id, options };
+}
+
+/**
+ * Whether the map has an active tool of `toolType` that `adUser` may use by
+ * its visibleForGroups. Throws a 404 HajkError (via requireAvailableMap) when
+ * the map is missing or hidden from the user.
+ */
+export async function mapHasClientTool(
+  mapName: string,
+  adUser: string | undefined,
+  toolType: string
+): Promise<boolean> {
+  await requireAvailableMap(mapName, adUser);
+  const entries = await prisma.toolsOnMaps.findMany({
+    where: {
+      mapName,
+      active: true,
+      map: { deletedAt: null },
+      tool: { type: toolType, deletedAt: null },
+    },
+    select: { tool: { select: { visibleForGroups: true } } },
+  });
+  for (const entry of entries) {
+    if (
+      await isVisibleToUser(
+        entry.tool.visibleForGroups,
+        adUser,
+        `tool ${toolType}`
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -353,7 +379,9 @@ export async function buildClientMapForMap(mapName: string) {
   }
 
   const options =
-    map.options && typeof map.options === "object" && !Array.isArray(map.options)
+    map.options &&
+    typeof map.options === "object" &&
+    !Array.isArray(map.options)
       ? (map.options as Prisma.JsonObject)
       : {};
 

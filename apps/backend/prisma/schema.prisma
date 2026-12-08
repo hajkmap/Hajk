@@ -685,6 +685,28 @@ model MapLayerSetting {
   @@unique([mapName, groupId, displayLayerId])
 }
 
+/// Feedback that users send from the Feedback tool in the Client. Read on the
+/// Feedback page in Admin. There's no retention: entries stay until an admin
+/// deletes them.
+model Feedback {
+  id            String    @id @default(uuid())
+  createdAt     DateTime  @default(now())
+  /// Name of the map the feedback was sent from. A plain string, not a
+  /// relation, so feedback is kept even if the map is renamed or deleted.
+  mapName       String
+  message       String
+  /// The Client's URL (with its hash) when the feedback was sent
+  anchorUrl     String?
+  clientVersion String?
+  userAgent     String?
+  /// The sending user, only stored if FEEDBACK_STORE_AUTH_USER=true
+  user          String?
+  answeredAt    DateTime?
+  answeredBy    String?
+
+  @@index([createdAt])
+}
+
 enum ServiceType {
   ARCGIS
   VECTOR

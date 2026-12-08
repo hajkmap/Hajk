@@ -157,6 +157,26 @@ enum HajkStatusCodes {
   LAYER_NOT_AVAILABLE = "DB021",
 
   /**
+   * The requested feedback ID does not exist in the database.
+   */
+  UNKNOWN_FEEDBACK_ID = "DB022",
+
+  /**
+   * The map has no active Feedback tool, or it is hidden from the user.
+   */
+  NO_FEEDBACK_TOOL = "DB023",
+
+  /**
+   * Feedback (and the captcha it needs) is switched off, see FEEDBACK_ACTIVE in .env.
+   */
+  FEEDBACK_NOT_ACTIVE = "CF008",
+
+  /**
+   * The captcha is missing, invalid, expired or has already been used.
+   */
+  INVALID_CAPTCHA = "RQ004",
+
+  /**
    * The request body is invalid, e.g. lacks some required fields.
    */
   INVALID_REQUEST_BODY = "RQ001",

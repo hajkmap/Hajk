@@ -22,6 +22,15 @@ const SERVERTYPE_MAPSERVER = "mapserver";
 //  ESRI ArcGIS Server (client --> MapServer)
 const SERVERTYPE_ARCGIS = "arcgis";
 
+// A sublayer legend is either empty (= automatic legend) or a URL. Not validated, so
+// existing configs (relative paths like "legend/x.png", bare hosts etc.) still save.
+// Whitespace inside is saved as %20 (browsers do the same when loading it), and
+// whitespace only or a non-string value (hand-edited config) is saved as empty.
+const hasWhitespaceInside = (value) =>
+  typeof value === "string" && /\s/.test(value.trim());
+const normalizeLegendUrl = (value) =>
+  typeof value === "string" ? value.trim().replace(/\s/g, "%20") : "";
+
 const defaultState = {
   load: false,
   imageLoad: false,
@@ -287,6 +296,7 @@ class WMSLayerForm extends Component {
             queryable: true,
             infoclickIcon: "",
             hasLabelStyle: false,
+            labelStyle: "",
           };
         });
       }
@@ -432,6 +442,38 @@ class WMSLayerForm extends Component {
             type="text"
           />
         </div>
+        <div className="form-row">
+          <div>
+            <label>Teckenförklaring</label>
+          </div>
+          <input
+            style={{ width: "100%" }}
+            type="text"
+            placeholder="URL till bild"
+            value={typeof layerInfo.legend === "string" ? layerInfo.legend : ""}
+            onChange={(e) => {
+              let addedLayersInfo = this.state.addedLayersInfo;
+              addedLayersInfo[layerInfo.id].legend = e.target.value;
+              this.setState(
+                {
+                  addedLayersInfo: addedLayersInfo,
+                },
+                () => {
+                  this.renderLayerInfoDialog(layerInfo);
+                },
+              );
+            }}
+          />
+          {hasWhitespaceInside(layerInfo.legend) && (
+            <div>
+              <small>Mellanslag i adressen sparas som %20.</small>
+            </div>
+          )}
+          <small>
+            Lämna tomt för automatisk teckenförklaring. Har hela lagret en egen
+            teckenförklaring används den i lagrets samlade teckenförklaring.
+          </small>
+        </div>
         <div className="form-row split0">
           <div>
             <label>Teckenförklaringsikon</label>
@@ -524,6 +566,9 @@ class WMSLayerForm extends Component {
               onChange={(e) => {
                 let addedLayersInfo = this.state.addedLayersInfo;
                 addedLayersInfo[layerInfo.id].hasLabelStyle = e.target.checked;
+                if (!e.target.checked) {
+                  addedLayersInfo[layerInfo.id].labelStyle = "";
+                }
                 this.setState(
                   {
                     addedLayersInfo: addedLayersInfo,
@@ -536,6 +581,43 @@ class WMSLayerForm extends Component {
             />
           </div>
         </div>
+
+        {layerInfo.hasLabelStyle && (
+          <div className="form-row split0">
+            <div>
+              <label>Etikettstil</label>
+            </div>
+            <div>
+              <select
+                value={layerInfo.labelStyle || ""}
+                className="control-fixed-width"
+                onChange={(e) => {
+                  let addedLayersInfo = this.state.addedLayersInfo;
+                  addedLayersInfo[layerInfo.id].labelStyle = e.target.value;
+                  this.setState(
+                    {
+                      addedLayersInfo: addedLayersInfo,
+                    },
+                    () => {
+                      this.renderLayerInfoDialog(layerInfo);
+                    },
+                  );
+                }}
+              >
+                <option value={""}>{`<standard: ${layerInfo.id}_labels>`}</option>
+                {layerInfo.labelStyle &&
+                  !layerInfo.styles?.some?.(
+                    (style) => style.Name === layerInfo.labelStyle,
+                  ) && (
+                    <option value={layerInfo.labelStyle}>
+                      {layerInfo.labelStyle}
+                    </option>
+                  )}
+                {styles}
+              </select>
+            </div>
+          </div>
+        )}
 
         <div className="separator">Infoklick</div>
 
@@ -883,6 +965,7 @@ class WMSLayerForm extends Component {
           queryable: true,
           infoclickIcon: "",
           hasLabelStyle: false,
+          labelStyle: "",
         };
       }
     });
@@ -1388,7 +1471,6 @@ class WMSLayerForm extends Component {
       visibleAtStart: this.getValue("visibleAtStart"),
       tiled: this.getValue("tiled"),
       showAttributeTableButton: this.getValue("showAttributeTableButton"),
-      hasLabelStyle: this.getValue("hasLabelStyle"),
       opacity: this.getValue("opacity"),
       maxZoom: this.getValue("maxZoom"),
       minZoom: this.getValue("minZoom"),
@@ -1450,6 +1532,10 @@ class WMSLayerForm extends Component {
     function format_layers_info(layersInfo) {
       return Object.keys(layersInfo).map((layerInfo) => ({
         ...layersInfo[layerInfo],
+        // An empty legend means "automatic legend", see normalizeLegendUrl.
+        ...(layersInfo[layerInfo].legend !== undefined && {
+          legend: normalizeLegendUrl(layersInfo[layerInfo].legend),
+        }),
       }));
     }
 
@@ -1470,7 +1556,6 @@ class WMSLayerForm extends Component {
       value = parseFloat(Number(value).toFixed(2));
     if (fieldName === "tiled") value = input.checked;
     if (fieldName === "showAttributeTableButton") value = input.checked;
-    if (fieldName === "hasLabelStyle") value = input.checked;
     if (fieldName === "layers") value = format_layers(this.state.addedLayers);
     if (fieldName === "layersInfo")
       value = format_layers_info(this.state.addedLayersInfo);
@@ -1481,7 +1566,8 @@ class WMSLayerForm extends Component {
     if (fieldName === "searchFields") value = value || null;
     if (fieldName === "displayFields") value = value || null;
     if (fieldName === "zIndex") value = value || null;
-    if (fieldName === "opacity") value = parseFloat(Number(value).toFixed(2));
+    if (fieldName === "opacity")
+      value = value === "" ? "" : parseFloat(Number(value).toFixed(2));
     if (fieldName === "infoClickSortDesc") value = input.checked;
     if (fieldName === "hideExpandArrow") value = input.checked;
 
@@ -1489,7 +1575,7 @@ class WMSLayerForm extends Component {
   }
 
   validate() {
-    var validationFields = ["url", "caption", "layers"];
+    var validationFields = ["url", "caption", "layers", "opacity"];
     var errors = [];
 
     validationFields.forEach((field) => {
@@ -1540,7 +1626,7 @@ class WMSLayerForm extends Component {
         }
         break;
       case "opacity":
-        if (isNaN(Number(value)) || value < 0 || value > 1) {
+        if (value === "" || isNaN(value) || value < 0 || value > 1) {
           valid = false;
         }
         break;
@@ -1991,26 +2077,6 @@ class WMSLayerForm extends Component {
             />
           </label>
         </div>
-        <div>
-          <input
-            type="checkbox"
-            ref="input_hasLabelStyle"
-            id="input_hasLabelStyle"
-            onChange={(e) => {
-              this.setState({ hasLabelStyle: e.target.checked });
-            }}
-            checked={this.state.hasLabelStyle}
-          />
-          &nbsp;
-          <label htmlFor="input_hasLabelStyle">
-            Har etikettstil (måste sluta på "_labels"){" "}
-            <i
-              className="fa fa-question-circle"
-              data-toggle="tooltip"
-              title="Aktivera om lagret har en tillhörande etikettstil i WMS:en, där namnet på stilen är samma som lagret med tillägget '_labels'. Exempelvis: 'mystyle' och 'mystyle_labels'. Se issue #1816."
-            />
-          </label>
-        </div>
         <div className="separator">Tillgängliga lager</div>
         <div>
           <table
@@ -2178,12 +2244,14 @@ class WMSLayerForm extends Component {
             max="1"
             ref="input_opacity"
             value={this.state.opacity}
-            className={
-              (this.getValidationClass("opacity"), "control-fixed-width")
-            }
+            className={`${this.getValidationClass(
+              "opacity"
+            )} control-fixed-width`}
             onChange={(e) => {
-              this.setState({ opacity: e.target.value });
-              this.validateField("opacity");
+              const v = e.target.value;
+              this.setState({ opacity: v }, () =>
+                this.validateField("opacity")
+              );
             }}
           />
         </div>

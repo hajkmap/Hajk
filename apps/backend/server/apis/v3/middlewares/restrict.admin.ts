@@ -1,7 +1,6 @@
 import log4js from "log4js";
 import ad from "../services/activedirectory.service.ts";
-import type { NextFunction } from "http-proxy-middleware/dist/types.js";
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 
 const logger = log4js.getLogger("router.v3");
 
