@@ -10,28 +10,16 @@ import LayerTreeService from "./layer-tree.service.ts";
 
 const logger = log4js.getLogger("service.v3.layer");
 
-const groupInclude = {
-  restrictedToRoles: {
-    include: { role: true },
-  },
-} as const;
-
 interface GroupLayerInput {
   layerId: string;
 }
 
-interface RoleOnGroupInput {
-  roleId: string;
-}
-
-interface GroupWriteData
-  extends Omit<Prisma.GroupCreateInput, "layers" | "restrictedToRoles"> {
+interface GroupWriteData extends Omit<Prisma.GroupCreateInput, "layers"> {
   /**
    * On creation: a layer group's first layers (its content, edited in its
    * tree afterwards), or a search group's layers.
    */
   layers?: GroupLayerInput[];
-  restrictedToRoles?: RoleOnGroupInput[];
   type?: GroupType;
 }
 
@@ -40,11 +28,6 @@ interface GroupCompositionStats {
   nestedGroupCount: number;
   nestingLevel: number;
 }
-
-const buildRoleConnections = (roles: RoleOnGroupInput[]) =>
-  roles.map((role) => ({
-    role: { connect: { id: role.roleId } },
-  }));
 
 /**
  * What each group holds in its own tree, its linked groups' content included:
@@ -149,12 +132,9 @@ class GroupsService {
   }
 
   async getGroupById(id: string) {
-    const group = await prisma.group.findFirst({
+    return await prisma.group.findFirst({
       where: { id, deletedAt: null },
-      include: groupInclude,
     });
-
-    return group;
   }
 
   /** The maps whose tree shows the group, wherever in it. */
@@ -175,10 +155,9 @@ class GroupsService {
   }
 
   async createGroup(data: GroupWriteData, userId?: string) {
-    const { layers = [], restrictedToRoles = [], ...groupData } = data;
+    const { layers = [], ...groupData } = data;
     const groupType = groupData.type ?? GroupType.Layer;
     const layerIds = [...new Set(layers.map((layer) => layer.layerId))];
-    const roleConnections = buildRoleConnections(restrictedToRoles);
 
     return await prisma.$transaction(async (transaction) => {
       const group = await transaction.group.create({
@@ -206,15 +185,11 @@ class GroupsService {
                     })),
                   },
                 })),
-          ...(roleConnections.length > 0 && {
-            restrictedToRoles: { create: roleConnections },
-          }),
         },
       });
 
       return transaction.group.findUnique({
         where: { id: group.id },
-        include: groupInclude,
       });
     });
   }
@@ -225,8 +200,6 @@ class GroupsService {
     data: Omit<GroupWriteData, "layers">,
     userId?: string
   ) {
-    const { restrictedToRoles, ...groupData } = data;
-
     return await prisma.$transaction(async (transaction) => {
       const existingGroup = await transaction.group.findFirst({
         where: { id, deletedAt: null },
@@ -240,29 +213,17 @@ class GroupsService {
         );
       }
 
-      const roleConnections =
-        restrictedToRoles !== undefined
-          ? buildRoleConnections(restrictedToRoles)
-          : undefined;
-
       await transaction.group.update({
         where: { id },
         data: {
-          ...groupData,
+          ...data,
           lastSavedBy: userId,
           lastSavedDate: new Date(),
-          ...(roleConnections !== undefined && {
-            restrictedToRoles: {
-              deleteMany: {},
-              create: roleConnections,
-            },
-          }),
         },
       });
 
       return transaction.group.findUnique({
         where: { id },
-        include: groupInclude,
       });
     });
   }
@@ -274,7 +235,6 @@ class GroupsService {
     // and other groups are removed.
     await prisma.$transaction(async (transaction) => {
       await transaction.layerInstance.deleteMany({ where: { groupId: id } });
-      await transaction.roleOnGroup.deleteMany({ where: { groupId: id } });
 
       await transaction.mapTreeItem.deleteMany({ where: { groupId: id } });
       await transaction.mapGroupSetting.deleteMany({ where: { groupId: id } });

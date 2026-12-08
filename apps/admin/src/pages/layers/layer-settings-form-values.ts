@@ -31,10 +31,7 @@ const optionText = (value: unknown) => {
 };
 
 /** Form shape used by layer settings reset / dirty comparison. */
-export function buildLayerSettingsFormValues(
-  layer: Layer,
-  roleId?: string,
-): FieldValues {
+export function buildLayerSettingsFormValues(layer: Layer): FieldValues {
   const layerOptions =
     layer.options &&
     typeof layer.options === "object" &&
@@ -76,7 +73,6 @@ export function buildLayerSettingsFormValues(
     legendIconUrl: layer.legendIconUrl ?? "",
     legendOptions: layer.legendOptions ?? "",
     useCustomDpiList: false,
-    roleId: roleId ?? "",
     metadata: {
       title: layer.metadata?.title ?? "",
       description: layer.metadata?.description ?? "",

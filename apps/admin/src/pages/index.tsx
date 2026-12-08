@@ -6,7 +6,6 @@ import { useServices } from "../api/services/hooks";
 import { useLayers } from "../api/layers/hooks";
 import { useGroups } from "../api/groups/hooks";
 import { useTools } from "../api/tools/hooks";
-import { useUsers } from "../api/users/hooks";
 import MapsPanel from "./home/components/maps-panel";
 import ServicesPanel from "./home/components/services-panel";
 import GroupsPanel from "./home/components/groups-panel";
@@ -22,7 +21,6 @@ export default function IndexPage() {
   const { data: layers, isLoading: layersLoading } = useLayers();
   const { data: groups, isLoading: groupsLoading } = useGroups();
   const { data: tools, isLoading: toolsLoading } = useTools();
-  const { data: users, isLoading: usersLoading } = useUsers();
 
   const overviewItems: OverviewItem[] = [
     {
@@ -54,12 +52,6 @@ export default function IndexPage() {
       count: tools?.length ?? 0,
       to: "/tools",
       loading: toolsLoading,
-    },
-    {
-      title: t("common.users"),
-      count: users?.length ?? 0,
-      to: "/users",
-      loading: usersLoading,
     },
   ];
 

@@ -7,8 +7,6 @@ import {
   LayerCreateInput,
   LayerCreationError,
   LayerUpdateInput,
-  RoleOnLayerCreateAndUpdateInput,
-  RoleOnLayer,
 } from "./types";
 import type {
   LayerUsage,
@@ -316,28 +314,6 @@ export const restoreLayer = async (layerId: string): Promise<Layer> => {
   }
 };
 
-export const getRoleOnLayerByLayerId = async (layerId: string) => {
-  const internalApiClient = getApiClient();
-  try {
-    const response = await internalApiClient.get<RoleOnLayer>(
-      `/layers/role/${layerId}`,
-    );
-    if (!response.data) {
-      throw new Error("No data found");
-    }
-    return response.data;
-  } catch (error) {
-    const axiosError = error as InternalApiError;
-    if (axiosError.response) {
-      throw new Error(
-        `Failed to fetch layer role. ErrorId: ${axiosError.response.data.errorId}.`,
-      );
-    } else {
-      throw new Error(`Failed to fetch layer role`);
-    }
-  }
-};
-
 export const getLayerUsage = async (layerId: string): Promise<LayerUsage[]> => {
   const internalApiClient = getApiClient();
   try {
@@ -378,33 +354,6 @@ export const getLayersUsageSummary = async () => {
       );
     } else {
       throw new Error("Failed to fetch layer usage summary");
-    }
-  }
-};
-
-export const createAndUpdateRoleOnLayer = async (
-  newLayerRole: RoleOnLayerCreateAndUpdateInput,
-): Promise<RoleOnLayerCreateAndUpdateInput> => {
-  const internalApiClient = getApiClient();
-  try {
-    const response =
-      await internalApiClient.post<RoleOnLayerCreateAndUpdateInput>(
-        "/layers/role",
-        newLayerRole,
-      );
-    if (!response.data) {
-      throw new Error("No data found");
-    }
-    return response.data;
-  } catch (error) {
-    const axiosError = error as InternalApiError;
-
-    if (axiosError.response) {
-      throw new Error(
-        `Failed to create layer role. ErrorId: ${axiosError.response.data.errorId}.`,
-      );
-    } else {
-      throw new Error(`Failed to create layer role`);
     }
   }
 };

@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Checkbox,
-  Chip,
   CircularProgress,
   FormControlLabel,
   MenuItem,
@@ -26,8 +24,6 @@ import {
   useGroupById,
   useMapsByGroupId,
 } from "../../api/groups";
-import { useRoles } from "../../api/users";
-import type { Role } from "../../api/users";
 import type { Map } from "../../api/maps";
 import { SquareSpinnerComponent } from "../../components/progress/square-progress";
 import { HttpError } from "../../lib/http-error";
@@ -42,7 +38,6 @@ import FormFieldGrid, {
   FormFieldRow,
 } from "../../components/form-components/form-field-grid";
 import {
-  FieldLabelAbove,
   InlineLabelWithHelp,
   SelectWithHelp,
   TextFieldWithHelp,
@@ -73,7 +68,6 @@ import LayerTreeEditor, {
 } from "../../components/layer-tree-editor";
 
 const EMPTY_MAPS: Map[] = [];
-const EMPTY_ROLES: Role[] = [];
 
 /** The form's values for the group as saved. */
 function formValuesOf(group: Group): FieldValues {
@@ -82,7 +76,6 @@ function formValuesOf(group: Group): FieldValues {
     internalName: group.internalName ?? "",
     type: group.type ?? GroupType.LAYER,
     locked: group.locked ?? false,
-    roleIds: group.restrictedToRoles?.map((role) => role.roleId) ?? [],
     visibleForGroups: group.visibleForGroups ?? [],
     options: {
       visible: group.options?.visible !== "false",
@@ -104,9 +97,7 @@ function GroupSettings() {
   const { data: mapsData, isLoading: isLoadingMaps } = useMapsByGroupId(
     groupId ?? "",
   );
-  const { data: rolesData, isLoading: isLoadingRoles } = useRoles();
   const maps = mapsData ?? EMPTY_MAPS;
-  const roles = rolesData ?? EMPTY_ROLES;
   const { palette } = useTheme();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
@@ -154,13 +145,6 @@ function GroupSettings() {
   );
   const { data: presence } = usePresence(presenceResource, presenceShadow);
 
-  const watchedRoleIds = useWatch({ control, name: "roleIds" }) as
-    | string[]
-    | undefined;
-  const selectedRoleIds =
-    watchedRoleIds ??
-    group?.restrictedToRoles?.map((role) => role.roleId) ??
-    [];
   const isDeleteConfirmNameMatching =
     Boolean(group?.name) && deleteConfirmName === group?.name;
 
@@ -218,10 +202,7 @@ function GroupSettings() {
     }
   };
 
-  const handleUpdateGroup = async (
-    groupData: GroupUpdateInput,
-    roleIds: string[] = selectedRoleIds,
-  ) => {
+  const handleUpdateGroup = async (groupData: GroupUpdateInput) => {
     if (!availabilityPeriodValid) return;
     try {
       const groupIdValue = group?.id ?? "";
@@ -238,7 +219,6 @@ function GroupSettings() {
           visibleFrom: fromDateTimeLocal(groupData.options?.visibleFrom),
           visibleUntil: fromDateTimeLocal(groupData.options?.visibleUntil),
         },
-        restrictedToRoles: roleIds.map((roleId) => ({ roleId })),
       };
       const updatedGroup = await updateGroup({
         groupId: groupIdValue,
@@ -307,10 +287,7 @@ function GroupSettings() {
         visibleForGroups: data.visibleForGroups as string[] | undefined,
         options: data.options as Record<string, unknown> | undefined,
       };
-      const roleIds = Array.isArray(data.roleIds)
-        ? (data.roleIds as string[])
-        : [];
-      void handleUpdateGroup(payload, roleIds);
+      void handleUpdateGroup(payload);
     })(e);
   };
 
@@ -490,7 +467,7 @@ function GroupSettings() {
               </FormPanel>
             </>
           ) : null}
-          <FormPanel title={t("groups.rolesAndLocking")}>
+          <FormPanel title={t("groups.locked")}>
             <FormFieldGrid>
               <FormFieldRow>
                 <Controller
@@ -514,66 +491,6 @@ function GroupSettings() {
                       }
                     />
                   )}
-                />
-              </FormFieldRow>
-              <FormFieldRow fullWidth>
-                <Controller
-                  name="roleIds"
-                  control={control}
-                  render={({ field }) => {
-                    const value = Array.isArray(field.value)
-                      ? (field.value as string[])
-                      : [];
-                    const selectedRoles = roles.filter((role) =>
-                      value.includes(role.id),
-                    );
-
-                    return (
-                      <Box>
-                        <FieldLabelAbove
-                          htmlFor="group-restricted-roles"
-                          label={t("groups.restrictedToRoles")}
-                          help={t("groups.restrictedToRolesHelp")}
-                        />
-                        <Autocomplete<Role, true, false, false>
-                          id="group-restricted-roles"
-                          multiple
-                          options={roles}
-                          value={selectedRoles}
-                          loading={isLoadingRoles}
-                          disabled={isLoadingRoles}
-                          getOptionLabel={(option) =>
-                            option.title || option.code
-                          }
-                          isOptionEqualToValue={(option, value) =>
-                            option.id === value.id
-                          }
-                          onChange={(_, selected) =>
-                            field.onChange(selected.map((role) => role.id))
-                          }
-                          renderValue={(value, getItemProps) =>
-                            value.map((option, index) => (
-                              <Chip
-                                label={option.title || option.code}
-                                {...getItemProps({ index })}
-                                key={option.id}
-                              />
-                            ))
-                          }
-                          renderInput={(params) => (
-                            <TextField
-                              {...params}
-                              placeholder={
-                                isLoadingRoles
-                                  ? t("common.loading")
-                                  : undefined
-                              }
-                            />
-                          )}
-                        />
-                      </Box>
-                    );
-                  }}
                 />
               </FormFieldRow>
             </FormFieldGrid>

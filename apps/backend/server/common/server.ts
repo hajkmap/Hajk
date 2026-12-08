@@ -25,7 +25,6 @@ import { legacyCreateProxyMiddleware as createProxyMiddleware } from "http-proxy
 import * as OpenApiValidator from "express-openapi-validator";
 
 import expressSession from "express-session";
-import { PrismaSessionStore } from "@quixo3/prisma-session-store";
 
 import { getCLFDate } from "./utils/get-clf-date.ts";
 import log4js from "./utils/hajk-logger.ts";
@@ -39,8 +38,6 @@ import { HttpError } from "express-openapi-validator/dist/framework/types.js";
 import { isInstanceOfPrismaError } from "./utils/is-instance-of-prisma-error.ts";
 
 import { isAuthActive } from "./auth/is-auth-active.ts";
-import { setupPassport } from "./auth/passport.middleware.ts";
-import prisma from "./prisma.ts";
 
 import extractUserContext from "./middlewares/extract-user-context.ts";
 
@@ -180,12 +177,13 @@ class Server {
     this.setupParsers();
 
     // Sessions are only available if API version 3 or higher is enabled.
+    // The cookie name, secret and rolling flag come from .env.
     this.setupSession();
 
-    // If .env tells that we should use authentication, let's
-    // initiate PassportJS with all its strategies.
     if (isAuthActive) {
-      setupPassport(this.app);
+      logger.info(
+        "AUTH_ACTIVE is true in .env. Local user accounts are not enabled; Active Directory settings still apply."
+      );
     }
 
     // Hajk's own proxies that can be configured in .env. Await, because
@@ -348,29 +346,12 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
       expressSession({
         secret: sessionSecret,
         name: process.env.EXPRESS_SESSION_NAME || "hajk.sid",
-        store: new PrismaSessionStore(prisma, {
-          checkPeriod: 2 * 60 * 1000, //ms
-          dbRecordIdIsSessionId: true,
-          dbRecordIdFunction: undefined,
-        }),
         cookie: {
           maxAge: 2 * 24 * 60 * 60 * 1000, // 2 days, in ms. Consider shortening.
         },
         rolling: process.env.EXPRESS_SESSION_ROLLING === "true" || false, // Refresh session expiry on each request
-        resave: false, // See documentation for `resave`. Our store implements the `touch()` method, so we can likely go with `false` here.
-        /**
-         * Forces a session that is "uninitialized" to be saved to the store. A session is uninitialized when it is new but not modified.
-         * Choosing `false` is useful for implementing login sessions, reducing server storage usage, or complying with laws that require permission before setting a cookie.
-         * Choosing `false` will also help with race conditions where a client makes multiple parallel requests without a session.
-         *
-         * The default value is `true`, but using the default has been deprecated, as the default will change in the future.
-         * Please research into this setting and choose what is appropriate to your use-case.
-         *
-         * **If you are using `express-session` in conjunction with PassportJS:**
-         * Passport will add an empty Passport object to the session for use after a user is authenticated, which will be treated as a modification to the session, causing it to be saved.
-         * This has been fixed in PassportJS 0.3.0.
-         */
-        saveUninitialized: false, // TODO: Was true previously, let's see how it works out.
+        resave: false,
+        saveUninitialized: false,
       })
     );
   }

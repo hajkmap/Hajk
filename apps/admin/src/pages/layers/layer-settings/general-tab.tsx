@@ -8,7 +8,6 @@ import {
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { Service } from "../../../api/services";
-import type { Role } from "../../../api/users";
 import AvailabilityStatus from "../../../components/availability/availability-status";
 import VisibleForGroupsField from "../../../components/availability/visible-for-groups-field";
 import {
@@ -35,7 +34,6 @@ interface GeneralTabProps {
   isSearchLayer: boolean;
   service: Service | undefined;
   services: Service[] | undefined;
-  roles: Role[] | undefined;
 }
 
 export default function GeneralTab({
@@ -47,7 +45,6 @@ export default function GeneralTab({
   isSearchLayer,
   service,
   services,
-  roles,
 }: GeneralTabProps) {
   const { t } = useTranslation();
   const settingsSearchLabels = useSettingsSearchLabels();
@@ -316,51 +313,6 @@ export default function GeneralTab({
             <FormFieldRow fullWidth>
               <AvailabilityStatus control={control} service={service} />
             </FormFieldRow>
-          </FormFieldGrid>
-        </FormPanel>
-      </SearchablePanel>
-
-      <SearchablePanel
-        panelTitleKeywords={settingsSearchLabels("layers.permissions")}
-        keywords={[
-          ...settingsSearchLabels("layers.permission"),
-          "behörighet",
-          "permission",
-          "roll",
-          "role",
-        ]}
-        fields={["roleId"]}
-        {...search}
-      >
-        <FormPanel title={t("layers.permissions")}>
-          <FormFieldGrid>
-            <SettingsSearchField
-              labelKeys={["layers.permission"]}
-              fields={["roleId"]}
-              synonyms={["behörighet", "roll", "role"]}
-              {...search}
-            >
-              <FormFieldRow>
-                <Controller
-                  name="roleId"
-                  control={control}
-                  render={({ field }) => (
-                    <SelectWithHelp
-                      labelKey="layers.permission"
-                      helpKey="layers.help.permission"
-                      {...field}
-                      value={(field.value as string) ?? ""}
-                    >
-                      {(roles ?? []).map((role) => (
-                        <MenuItem key={role.id} value={role.id}>
-                          {role.title}
-                        </MenuItem>
-                      ))}
-                    </SelectWithHelp>
-                  )}
-                />
-              </FormFieldRow>
-            </SettingsSearchField>
           </FormFieldGrid>
         </FormPanel>
       </SearchablePanel>

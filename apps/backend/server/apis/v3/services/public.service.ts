@@ -2,11 +2,6 @@ import { Prisma } from "@prisma/client";
 import log4js from "log4js";
 
 import prisma from "../../../common/prisma.ts";
-// import { HajkError } from "../../../common/classes.ts";
-// import HttpStatusCodes from "../../../common/http-status-codes.ts";
-// import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
-// import { getUserRoles } from "../../../common/auth/get-user-roles.ts";
-// import { isAuthActive } from "../../../common/auth/is-auth-active.ts";
 import getAnalyticsOptionsFromDotEnv from "../utils/get-analytics-options-from-dotenv.ts";
 import { buildLegacyLayersConfigForMap } from "../utils/build-legacy-layers-config.ts";
 import { buildClientLayerTreeForMap } from "../utils/build-client-layer-tree.ts";
@@ -32,7 +27,6 @@ class PublicService {
   async #getAllMaps(adUser: string | undefined) {
     const maps = await prisma.map.findMany({
       where: { deletedAt: null },
-      // TODO: If isAuthActive, restrict to only include maps with current user's roles within `roles`.
       select: {
         name: true,
         options: true, // Can't drill further down as `options` is a scalar object (JSON field)

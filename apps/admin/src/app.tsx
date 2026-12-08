@@ -27,8 +27,6 @@ import ServicesPage from "./pages/services/index.tsx";
 import ServiceSettings from "./pages/services/settings.tsx";
 import GroupsPage from "./pages/groups/index.tsx";
 import GroupSettings from "./pages/groups/settings.tsx";
-import UsersPage from "./pages/users/index.tsx";
-import UserRolesPage from "./pages/user-roles/index.tsx";
 import FormComponentsExamplePage from "./pages/examples/index.tsx";
 import DatabasePage from "./pages/database/index.tsx";
 import DeletedItemsPage from "./pages/deleted/index.tsx";
@@ -108,15 +106,6 @@ const router = createBrowserRouter(
         {
           path: "settings",
           element: <SettingsPage />,
-        },
-
-        {
-          path: "users",
-          element: <UsersPage />,
-        },
-        {
-          path: "user-roles",
-          element: <UserRolesPage />,
         },
         {
           path: "examples",

@@ -1,7 +1,6 @@
 import { Router } from "express";
 
 import activeDirectoryRouter from "./controllers/active-directory/router.ts";
-import authRouter from "./controllers/auth/router.ts";
 import healthRouter from "./controllers/health/router.ts";
 import databaseRouter from "./controllers/database/router.ts";
 import documentsRouter from "./controllers/documents/router.ts";
@@ -16,20 +15,16 @@ import publicRouter from "./controllers/public/router.ts";
 import servicesRouter from "./controllers/services/router.ts";
 import themesGlobalRouter from "./controllers/themes/global.router.ts";
 import toolsRouter from "./controllers/tools/router.ts";
-import usersRouter from "./controllers/users/router.ts";
 import websocketsRouter from "./controllers/websockets/router.ts";
 
 import { isAuthenticated } from "../../common/auth/is-authenticated.middleware.ts";
 import { isAdmin } from "../../common/auth/is-admin.ts";
 
 export default Router()
-  // The /auth and /healthz endpoints should always be accessible
-  .use("/auth", authRouter)
   .use("/healthz", healthRouter)
-  // All other endpoints require authentication
   .use("/public", isAuthenticated, publicRouter)
   .use("/ogc", isAuthenticated, ogcRouter)
-  // The admin endpoints require that the user is authenticated and has the admin role
+  // AD group checks apply where restrictAdmin is mounted on these routers.
   .use("/active-directory", isAdmin, activeDirectoryRouter)
   .use("/websockets", isAdmin, websocketsRouter) // Note that UPGRADE endpoint at /api/v3/websockets is not behind this router, but rather directly in the websockets.ts file
   .use("/database", isAdmin, databaseRouter)
@@ -42,5 +37,4 @@ export default Router()
   .use("/projections", isAdmin, projectionsRouter)
   .use("/services", isAdmin, servicesRouter)
   .use("/themes", isAdmin, themesGlobalRouter)
-  .use("/tools", isAdmin, toolsRouter)
-  .use("/users", isAdmin, usersRouter);
+  .use("/tools", isAdmin, toolsRouter);

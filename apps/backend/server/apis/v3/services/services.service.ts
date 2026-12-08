@@ -381,9 +381,6 @@ class ServicesService {
         await transaction.layerInstance.deleteMany({
           where: { displayLayerId: { in: displayLayerIds } },
         });
-        await transaction.roleOnDisplayLayer.deleteMany({
-          where: { displayLayerId: { in: displayLayerIds } },
-        });
         await transaction.displayLayer.updateMany({
           where: { id: { in: displayLayerIds }, deletedAt: null },
           data: {
@@ -399,9 +396,6 @@ class ServicesService {
         await transaction.layerInstance.deleteMany({
           where: { searchLayerId: { in: searchLayerIds } },
         });
-        await transaction.roleOnSearchLayer.deleteMany({
-          where: { searchLayerId: { in: searchLayerIds } },
-        });
         await transaction.searchLayer.updateMany({
           where: { id: { in: searchLayerIds }, deletedAt: null },
           data: {
@@ -415,9 +409,6 @@ class ServicesService {
 
       if (editingLayerIds.length > 0) {
         await transaction.layerInstance.deleteMany({
-          where: { editingLayerId: { in: editingLayerIds } },
-        });
-        await transaction.roleOnEditingLayer.deleteMany({
           where: { editingLayerId: { in: editingLayerIds } },
         });
         await transaction.editingLayer.updateMany({

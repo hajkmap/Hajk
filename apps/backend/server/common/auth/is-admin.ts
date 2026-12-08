@@ -1,29 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
-import HttpStatusCodes from "../http-status-codes.ts";
-import { getUserRoles } from "./get-user-roles.ts";
-import { isAuthActive } from "./is-auth-active.ts";
 
-export async function isAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!isAuthActive) {
-    next();
-    return;
-  }
-
-  if (!req.user) {
-    res.status(HttpStatusCodes.UNAUTHORIZED).end();
-    return;
-  }
-
-  const userRoles = await getUserRoles(req.user);
-  const userRoleCodes = userRoles.map((role) => role.code);
-
-  if (userRoleCodes.includes("SUPERUSER") || userRoleCodes.includes("ADMIN")) {
-    next();
-    return;
-  } else {
-    res
-      .status(HttpStatusCodes.FORBIDDEN)
-      .json({ message: "Forbidden: Only accessible for admin users." });
-    return;
-  }
+/**
+ * Admin routes stay mounted behind this middleware. Local roles are not
+ * implemented; AD group checks still apply where `restrictAdmin` is mounted,
+ * using `AD_LOOKUP_ACTIVE` and `RESTRICT_ADMIN_ACCESS_TO_AD_GROUPS` from .env.
+ */
+export function isAdmin(_req: Request, _res: Response, next: NextFunction) {
+  next();
 }

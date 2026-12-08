@@ -11,7 +11,6 @@ import {
   LayersApiResponse,
   LayerTypesApiResponse,
   LayerUpdateInput,
-  RoleOnLayer,
   LayerUsage,
   LayerUsageSummaryEntry,
 } from "./types";
@@ -26,8 +25,6 @@ import {
   restoreLayer,
   updateLayer,
   getServiceByLayerId,
-  createAndUpdateRoleOnLayer,
-  getRoleOnLayerByLayerId,
   getLayerUsage,
   getLayersUsageSummary,
 } from "./requests";
@@ -194,28 +191,6 @@ export const useLayersUsageSummary = (): UseQueryResult<
   return useQuery({
     queryKey: ["layersUsageSummary"],
     queryFn: getLayersUsageSummary,
-  });
-};
-
-export const useGetRoleOnLayerByLayerId = (
-  layerId: string
-): UseQueryResult<RoleOnLayer> => {
-  return useQuery({
-    queryKey: ["roleOnLayer", layerId],
-    queryFn: () => getRoleOnLayerByLayerId(layerId),
-  });
-};
-
-export const useCreateAndUpdateRoleOnLayer = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createAndUpdateRoleOnLayer,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["roleOnLayer"] });
-    },
-    onError: (error) => {
-      console.error(error);
-    },
   });
 };
 

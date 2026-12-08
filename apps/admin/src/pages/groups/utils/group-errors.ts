@@ -15,7 +15,6 @@ const GROUP_FORM_FIELDS = new Set([
   "internalName",
   "type",
   "locked",
-  "roleIds",
 ]);
 
 function getValidationMessages(data: GroupApiErrorBody | undefined): string[] {
