@@ -23,8 +23,6 @@ import helmet from "helmet";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import * as OpenApiValidator from "express-openapi-validator";
 
-import expressSession from "express-session";
-
 import { getCLFDate } from "./utils/get-clf-date.ts";
 import log4js from "./utils/hajk-logger.ts";
 import { getCorsOptions, getHelmetOptions } from "./utils/security-config.ts";
@@ -36,8 +34,6 @@ import HttpStatusCodes from "./http-status-codes.ts";
 import { HajkError, RouteError } from "./classes.ts";
 import { HttpError } from "express-openapi-validator/dist/framework/types.js";
 import { isInstanceOfPrismaError } from "./utils/is-instance-of-prisma-error.ts";
-
-import { isAuthActive } from "./auth/is-auth-active.ts";
 
 import extractUserContext from "./middlewares/extract-user-context.ts";
 import { proxyLimiter } from "./middlewares/rate-limiter.ts";
@@ -177,16 +173,6 @@ class Server {
     // setup **before** any routes, so that they can be parsed properly.
     this.setupParsers();
 
-    // Sessions are only available if API version 3 or higher is enabled.
-    // The cookie name, secret and rolling flag come from .env.
-    this.setupSession();
-
-    if (isAuthActive) {
-      logger.info(
-        "AUTH_ACTIVE is true in .env. Local user accounts are not enabled; Active Directory settings still apply."
-      );
-    }
-
     // Hajk's own proxies that can be configured in .env. Await, because
     // we must dynamically load the corresponding modules.
     await this.setupProxies();
@@ -306,25 +292,6 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
       })
     );
     this.app.use(express.text({ limit: process.env.REQUEST_LIMIT || "100kb" }));
-  }
-
-  private setupSession() {
-    const sessionSecret = process.env.EXPRESS_SESSION_SECRET?.includes(",")
-      ? process.env.EXPRESS_SESSION_SECRET?.split(",")
-      : (process.env.EXPRESS_SESSION_SECRET ??
-        "fallbackIfNoSecretProvidedInDotEnv");
-    this.app.use(
-      expressSession({
-        secret: sessionSecret,
-        name: process.env.EXPRESS_SESSION_NAME || "hajk.sid",
-        cookie: {
-          maxAge: 2 * 24 * 60 * 60 * 1000, // 2 days, in ms. Consider shortening.
-        },
-        rolling: process.env.EXPRESS_SESSION_ROLLING === "true" || false, // Refresh session expiry on each request
-        resave: false,
-        saveUninitialized: false,
-      })
-    );
   }
 
   private async setupProxies() {

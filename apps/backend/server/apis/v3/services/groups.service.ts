@@ -34,11 +34,18 @@ interface GroupCompositionStats {
  * layers and groups (each time they occur) and how deep the groups go.
  */
 function compositionStats(
-  items: { groupId: string; displayLayerId: string | null; childGroupId: string | null }[]
+  items: {
+    groupId: string;
+    displayLayerId: string | null;
+    childGroupId: string | null;
+  }[]
 ): (groupId: string) => GroupCompositionStats {
   const itemsByGroup = new Map<string, typeof items>();
   for (const item of items) {
-    itemsByGroup.set(item.groupId, [...(itemsByGroup.get(item.groupId) ?? []), item]);
+    itemsByGroup.set(item.groupId, [
+      ...(itemsByGroup.get(item.groupId) ?? []),
+      item,
+    ]);
   }
   return (groupId) => {
     let layerCount = 0;
@@ -51,7 +58,11 @@ function compositionStats(
         } else if (item.childGroupId && !path.has(item.childGroupId)) {
           nestedGroupCount += 1;
           depth = Math.max(depth, level);
-          walk(item.childGroupId, level + 1, new Set(path).add(item.childGroupId));
+          walk(
+            item.childGroupId,
+            level + 1,
+            new Set(path).add(item.childGroupId)
+          );
         }
       }
     };
@@ -290,7 +301,6 @@ class GroupsService {
         lastSavedBy: userId,
         lastSavedDate: new Date(),
       },
-      include: groupInclude,
     });
   }
 }

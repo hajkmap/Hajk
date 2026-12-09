@@ -27,10 +27,8 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
-    "@quixo3/prisma-session-store": "^3.1.19",
     "activedirectory2": "^2.2.0",
     "altcha-lib": "^2.9.0",
-    "bcrypt": "^6.0.0",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -38,14 +36,11 @@
     "express": "^5.3.0",
     "express-openapi-validator": "^5.6.2",
     "express-rate-limit": "^8.7.4",
-    "express-session": "^1.19.0",
     "fast-xml-parser": "^5.12.1",
     "fs-extra": "^8.1.0",
     "helmet": "^8.3.0",
     "http-proxy-middleware": "^4.2.2",
     "log4js": "^6.9.1",
-    "passport": "^0.7.0",
-    "passport-local": "^1.0.0",
     "tsx": "^4.23.13",
     "write-excel-file": "^3.0.8",
     "ws": "^8.21.0",
@@ -54,14 +49,10 @@
   "devDependencies": {
     "@eslint/js": "^9.39.1",
     "@types/activedirectory2": "^1.2.6",
-    "@types/bcrypt": "^6.0.0",
     "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
-    "@types/express-session": "^1.19.0",
     "@types/node": "^25.9.1",
-    "@types/passport": "^1.0.17",
-    "@types/passport-local": "^1.0.38",
     "@types/ws": "^8.18.1",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
@@ -81,7 +72,6 @@
   "allowScripts": {
     "fsevents@2.3.3": true,
     "@prisma/engines@7.10.0": true,
-    "bcrypt@6.0.0": true,
     "esbuild@0.28.2": true,
     "prisma@7.10.0": true
   }
