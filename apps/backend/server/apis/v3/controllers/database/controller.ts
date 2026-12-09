@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import log4js from "log4js";
+import { assertSafeSegment, resolvePathUnder } from "../../utils/safe-path.ts";
 
 const logger = log4js.getLogger("database.controller");
 
@@ -253,6 +254,15 @@ export class DatabaseController {
         return;
       }
 
+      // The file name becomes part of the path that the upload is saved to,
+      // so it must not be able to point outside the imports folder.
+      try {
+        assertSafeSegment(fileName);
+      } catch {
+        res.status(400).json({ success: false, error: "Invalid file name" });
+        return;
+      }
+
       const tools = await this.detectPostgreSQLTools();
       const connectionString = process.env.PG_CONNECTION_STRING;
 
@@ -283,7 +293,7 @@ export class DatabaseController {
       const importId = randomUUID();
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
       const importFileName = `hajk-import-${timestamp}-${importId}-${fileName}`;
-      const filePath = path.join(this.importDir, importFileName);
+      const filePath = resolvePathUnder(this.importDir, importFileName);
 
       fs.writeFileSync(filePath, fileBuffer);
 

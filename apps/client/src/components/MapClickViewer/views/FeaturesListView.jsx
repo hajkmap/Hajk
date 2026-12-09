@@ -7,7 +7,7 @@ import Avatar from "@mui/material/Avatar";
 import { Divider, Typography } from "@mui/material";
 
 import { useMapClickViewerContext } from "../MapClickViewerContext";
-import { useWindowSheetScroll } from "../../WindowSheet";
+import { useWindowSheetScroll } from "../../WindowSheetScrollContext";
 
 import Breadcrumbs from "./Breadcrumbs";
 import FeatureDetailView from "./FeatureDetailView";

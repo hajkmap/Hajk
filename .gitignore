@@ -9,8 +9,14 @@ apps/legacy/backend/
 .vscode/*
 !.vscode/settings.json
 #!.vscode/tasks.json
-#!.vscode/launch.json
+!.vscode/launch.json
 !.vscode/extensions.json
+
+### Cursor ###
+.cursor/
+
+### Graphify ###
+graphify-out/
 
 
 
@@ -185,3 +191,6 @@ Temporary Items
 apps/legacy/backend/*
 # graphify knowledge graph output
 graphify-out/
+
+# Local plan files
+.plans/

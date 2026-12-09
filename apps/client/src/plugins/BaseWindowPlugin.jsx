@@ -39,10 +39,12 @@ class BaseWindowPlugin extends React.PureComponent {
       false;
 
     // Title and Color are kept in state and not as class properties. Keeping them in state
-    // ensures re-render when new props arrive and update the state variables (see componentDidUpdate() too).
+    // ensures re-render when new props arrive and update the state variables (see getDerivedStateFromProps() too).
     this.state = {
       title: props.options.title || props.custom.title || "Unnamed plugin",
       color: props.options.color || props.custom.color || null,
+      prevCustomTitle: props.custom.title,
+      prevCustomColor: props.custom.color,
       windowVisible: visibleAtStart,
     };
 
@@ -96,15 +98,19 @@ class BaseWindowPlugin extends React.PureComponent {
     });
   }
 
-  // Does not run on initial render, but runs on subsequential re-renders.
-  componentDidUpdate(prevProps) {
-    // Window's title and color can be updated on-the-flight, so we keep them
-    // in state and ensure that state is updated when new props arrive.
-    prevProps.custom.title !== this.props.custom.title &&
-      this.setState({ title: this.props.custom.title });
-
-    prevProps.custom.color !== this.props.custom.color &&
-      this.setState({ color: this.props.custom.color });
+  // Window's title and color can be updated on-the-flight, so we keep them
+  // in state and update them when custom.title/custom.color change.
+  static getDerivedStateFromProps(props, state) {
+    const { title, color } = props.custom;
+    if (title === state.prevCustomTitle && color === state.prevCustomColor) {
+      return null;
+    }
+    return {
+      prevCustomTitle: title,
+      prevCustomColor: color,
+      ...(title !== state.prevCustomTitle && { title }),
+      ...(color !== state.prevCustomColor && { color }),
+    };
   }
 
   pluginIsWidget(target) {
@@ -227,6 +233,8 @@ class BaseWindowPlugin extends React.PureComponent {
             globalObserver={this.props.app.globalObserver}
             minimizeOnFocusMapClick
             disablePadding={this.props.custom.disablePadding}
+            persistent={this.props.custom.persistent}
+            headerButtons={this.props.custom.customPanelHeaderButtons}
           >
             <section id={this.type}>
               {React.cloneElement(this.props.children, {

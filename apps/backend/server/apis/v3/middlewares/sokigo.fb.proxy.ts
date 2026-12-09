@@ -1,16 +1,18 @@
-import { legacyCreateProxyMiddleware as createProxyMiddleware } from "http-proxy-middleware";
+import type { Request } from "express";
+import { createProxyMiddleware } from "http-proxy-middleware";
 import log4js from "log4js";
 
 // Grab a logger
 const logger = log4js.getLogger("proxy.sokigo.v3");
 
 export default function sokigoFBProxy() {
-  return createProxyMiddleware({
+  return createProxyMiddleware<Request>({
     target: process.env.FB_SERVICE_BASE_URL,
     logger: logger,
     pathRewrite: (originalPath, req) => {
-      // Remove the portion that shouldn't be there when we proxy the request
-      // and split the remaining string on "?" to separate any query params
+      // Express has already removed the mount path (/api/v3/fbproxy), but we
+      // remove it here as well, to be on the safe side. Then split on "?" to
+      // separate any query params.
       const segments = originalPath.replace("/api/v3/fbproxy", "").split("?");
 
       // The path part is the first segment, prior "?"
@@ -23,8 +25,10 @@ export default function sokigoFBProxy() {
       logger.debug(`${req.method} ${originalPath} ~> ${path}${query}`);
       return path + query;
     },
-    onError: (err) => {
-      logger.error(err);
+    on: {
+      error: (err) => {
+        logger.error(err);
+      },
     },
   });
 }

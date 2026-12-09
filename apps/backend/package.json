@@ -1,6 +1,6 @@
 {
   "name": "hajk-backend",
-  "version": "4.4.0",
+  "version": "4.4.0-rc.1",
   "description": "Hajk Backend",
   "homepage": ".",
   "repository": {
@@ -9,7 +9,7 @@
   },
   "license": "MIT",
   "engines": {
-    "node": ">=22.11"
+    "node": ">=22.22"
   },
   "type": "module",
   "exports": null,
@@ -21,25 +21,28 @@
     "dev:debug": "tsx --inspect --watch-path=./server --env-file=.env server/index.ts",
     "reset:db": "prisma generate && prisma db push --force-reset && prisma db seed",
     "lint": "eslint ./server",
-    "lint:fix": "eslint --fix server"
+    "lint:fix": "eslint --fix server",
+    "test": "node --env-file=.env.example --import tsx --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@quixo3/prisma-session-store": "^3.1.19",
     "activedirectory2": "^2.2.0",
+    "altcha-lib": "^2.9.0",
     "bcrypt": "^6.0.0",
-    "compression": "^1.8.1",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
     "express-openapi-validator": "^5.6.2",
+    "express-rate-limit": "^8.7.4",
     "express-session": "^1.19.0",
-    "fast-xml-parser": "^5.7.1",
+    "fast-xml-parser": "^5.12.1",
     "fs-extra": "^8.1.0",
-    "helmet": "^8.1.0",
-    "http-proxy-middleware": "^3.0.5",
+    "helmet": "^8.3.0",
+    "http-proxy-middleware": "^4.2.2",
     "log4js": "^6.9.1",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
@@ -66,13 +69,20 @@
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-n": "^17",
     "eslint-plugin-node": "^11.1.0",
-    "eslint-plugin-prettier": "^5.5.6",
+    "eslint-plugin-prettier": "^5.5.7",
     "globals": "^17",
     "nodemon": "^3.1.14",
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.1",
     "prisma": "^7.8.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.0"
   },
-  "author": "Jacob Wodzyński <jacob.wodzynski@halmstad.se> (https://github.com/hajkmap)"
+  "author": "Jacob Wodzyński <jacob.wodzynski@halmstad.se> (https://github.com/hajkmap)",
+  "allowScripts": {
+    "fsevents@2.3.3": true,
+    "@prisma/engines@7.10.0": true,
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.0": true
+  }
 }

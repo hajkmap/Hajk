@@ -471,6 +471,164 @@ paths:
           description: Return the list of layers
         500:
           description: Internal server error
+  /captcha/challenge:
+    get:
+      tags:
+        - Client-accessible
+      summary: Get an ALTCHA challenge that must be solved before posting feedback
+      description: Each challenge can only be used once, and is never cached.
+      responses:
+        200:
+          description: An ALTCHA challenge, consumed by the altcha widget
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        404:
+          description: No feature that needs a captcha is enabled (FEEDBACK_ACTIVE in .env)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /feedback:
+    post:
+      tags:
+        - Client-accessible
+      summary: Send feedback
+      description: Rate limited per user (or IP), see RATE_LIMIT_FEEDBACK_* in .env.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackSubmission"
+      responses:
+        201:
+          description: Feedback saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        400:
+          description: Invalid input, unknown map, or the map doesn't have the Feedback tool
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        403:
+          description: Missing, invalid, expired or already used captcha
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        404:
+          description: Feedback isn't enabled (FEEDBACK_ACTIVE in .env)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        429:
+          description: Too many requests
+    get:
+      tags:
+        - Admin only
+      summary: All stored feedback, newest first
+      parameters:
+        - in: query
+          name: since
+          description: Only return feedback newer than this ISO 8601 date/time
+          required: false
+          schema:
+            type: string
+            example: "2026-01-01T00:00:00Z"
+      responses:
+        200:
+          description: Stored feedback
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FeedbackEntry"
+        400:
+          description: Invalid date in since
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Admin only
+      summary: Delete all stored feedback
+      responses:
+        200:
+          description: Feedback deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deletedCount:
+                    type: integer
+  /feedback/stats:
+    get:
+      tags:
+        - Admin only
+      summary: Number of stored, answered and unanswered feedback entries, and limits
+      responses:
+        200:
+          description: Feedback statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackStats"
+  /feedback/{id}:
+    patch:
+      tags:
+        - Admin only
+      summary: Mark feedback as answered or not answered
+      description: Marking already answered feedback keeps the original answeredAt and answeredBy.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answered]
+              properties:
+                answered:
+                  type: boolean
+      responses:
+        200:
+          description: The updated feedback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackEntry"
+        400:
+          description: Invalid id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        404:
+          description: No feedback with this id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /groups:
     get:
       tags:
@@ -1943,6 +2101,87 @@ components:
                     type: string
                     description: Human-readable explanation of the failure
                     example: Document "examples/missing" was not found.
+    FeedbackSubmission:
+      type: object
+      required: [map, message, captcha]
+      properties:
+        map:
+          type: string
+          description: Name of the map, which must have the Feedback tool
+          example: demo
+        message:
+          type: string
+          description: Plain text, max FEEDBACK_MAX_MESSAGE_LENGTH characters
+        captcha:
+          type: string
+          description: Base64 encoded payload from the solved ALTCHA challenge (see GET /captcha/challenge)
+        context:
+          type: object
+          properties:
+            anchorUrl:
+              type: string
+              nullable: true
+              description: Link to the map as the user saw it
+            clientVersion:
+              type: string
+              nullable: true
+    FeedbackEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+        map:
+          type: string
+        message:
+          type: string
+          description: Plain text. Escape it before displaying it as HTML or using it in a spreadsheet.
+        context:
+          type: object
+          properties:
+            anchorUrl:
+              type: string
+              nullable: true
+            clientVersion:
+              type: string
+              nullable: true
+            userAgent:
+              type: string
+              nullable: true
+        user:
+          type: string
+          nullable: true
+          description: Only set if FEEDBACK_STORE_AUTH_USER is true and the user was authenticated
+        answered:
+          type: boolean
+          description: Whether an admin has marked this feedback as answered
+        answeredAt:
+          type: string
+          format: date-time
+          nullable: true
+        answeredBy:
+          type: string
+          nullable: true
+          description: The admin who marked it as answered, if known
+    FeedbackStats:
+      type: object
+      properties:
+        active:
+          type: boolean
+        entryCount:
+          type: integer
+        answeredCount:
+          type: integer
+        unansweredCount:
+          type: integer
+        limits:
+          type: object
+          properties:
+            maxMessageLength:
+              type: integer
     Error:
       type: object
       properties:
