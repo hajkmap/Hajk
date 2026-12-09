@@ -12,8 +12,10 @@ import {
   type FieldValues,
   type UseFormRegister,
 } from "react-hook-form";
+import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { Service } from "../../../api/services";
+import { fetchDescribeFeatureType } from "../../../api/services/describe-feature-type";
 import {
   FieldLabelAbove,
   TextFieldWithHelp,
@@ -88,6 +90,16 @@ export default function InfoClickPanel({
   }) as string | undefined;
   const serviceUrl = service?.url ?? "";
   const isLayerTarget = target === "layer";
+  const attributeQueries = useQueries({
+    queries: [...new Set(typeNames.filter(Boolean))].map((typeName) => ({
+      queryKey: ["describeFeatureType", serviceUrl, typeName],
+      queryFn: () => fetchDescribeFeatureType(serviceUrl, typeName),
+      enabled: Boolean(serviceUrl && typeName),
+    })),
+  });
+  const attributesListedEmpty = attributeQueries.some(
+    (query) => query.isSuccess && query.data.length === 0,
+  );
   const legendUrl = String(
     useWatch({ control, name: "legendUrl" }) ?? "",
   ).trim();
@@ -161,6 +173,8 @@ export default function InfoClickPanel({
                       ? "layers.featureInfo.howItWorksSearch"
                       : "layers.featureInfo.howItWorksWmsSingle",
                 )}
+                {attributesListedEmpty &&
+                  ` ${t("layers.featureInfo.attributesMayBeMissing")}`}
               </Alert>
             </FormFieldRow>
             {target === "sublayers" && (

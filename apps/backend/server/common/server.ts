@@ -13,7 +13,6 @@ import * as path from "path";
 import {
   createServer,
   type ClientRequest,
-  type IncomingMessage,
   type Server as NodeServerType,
 } from "http";
 import { fileURLToPath } from "url";
@@ -21,13 +20,14 @@ import { fileURLToPath } from "url";
 import compression from "compression";
 import cors from "cors";
 import helmet from "helmet";
-import { legacyCreateProxyMiddleware as createProxyMiddleware } from "http-proxy-middleware";
+import { createProxyMiddleware } from "http-proxy-middleware";
 import * as OpenApiValidator from "express-openapi-validator";
 
 import expressSession from "express-session";
 
 import { getCLFDate } from "./utils/get-clf-date.ts";
 import log4js from "./utils/hajk-logger.ts";
+import { getCorsOptions, getHelmetOptions } from "./utils/security-config.ts";
 import { initRoutes } from "./routes.ts";
 import websockets from "./websockets/index.ts";
 import detailedRequestLogger from "./middlewares/detailed-request-logger.ts";
@@ -40,6 +40,7 @@ import { isInstanceOfPrismaError } from "./utils/is-instance-of-prisma-error.ts"
 import { isAuthActive } from "./auth/is-auth-active.ts";
 
 import extractUserContext from "./middlewares/extract-user-context.ts";
+import { proxyLimiter } from "./middlewares/rate-limiter.ts";
 
 const logger = log4js.getLogger("hajk");
 
@@ -216,7 +217,7 @@ class Server {
     if (process.env.EXPRESS_TRUST_PROXY) {
       // .env doesn't handle boolean values well, but this setting can be
       // either a boolean or a string or an array of strings. Let's fix it.
-      let trustProxy;
+      let trustProxy: boolean | number | string;
 
       switch (process.env.EXPRESS_TRUST_PROXY) {
         case "true":
@@ -226,7 +227,11 @@ class Server {
           trustProxy = false;
           break;
         default:
-          trustProxy = process.env.EXPRESS_TRUST_PROXY;
+          // A plain integer means "number of hops" and must be passed as a
+          // Number. Express would otherwise treat it as an IP address.
+          trustProxy = /^\d+$/.test(process.env.EXPRESS_TRUST_PROXY)
+            ? Number(process.env.EXPRESS_TRUST_PROXY)
+            : process.env.EXPRESS_TRUST_PROXY;
           break;
       }
 
@@ -273,45 +278,11 @@ class Server {
       this.app.use(detailedRequestLogger);
   }
 
-  private getCorsAllowedOriginsFromEnv() {
-    if (
-      !process.env.CORS_ALLOWED_ORIGINS ||
-      process.env.CORS_ALLOWED_ORIGINS === "*"
-    ) {
-      return ["*"];
-    }
-
-    return process.env.CORS_ALLOWED_ORIGINS.split(",");
-  }
-
   private setupMiddlewares() {
-    this.app.use(
-      helmet({
-        contentSecurityPolicy: false, // If active, we get errors loading inline <script>
-        crossOriginResourcePolicy: {
-          policy: "cross-origin",
-        },
-        frameguard: false, // If active, other pages can't embed our maps
-      })
-    );
-
-    const corsAllowedOrigins = this.getCorsAllowedOriginsFromEnv();
-
-    this.app.use(
-      cors({
-        origin: (origin, callback) => {
-          if (!origin || corsAllowedOrigins.includes("*")) {
-            return callback(null, "*");
-          }
-          if (corsAllowedOrigins.includes(origin)) {
-            return callback(null, origin || true);
-          }
-          return callback(new Error("CORS error"));
-        },
-        optionsSuccessStatus: 200, // some legacy browsers (IE11, various SmartTVs) choke on 204
-        credentials: true,
-      })
-    );
+    // Security headers and CORS are configured in .env (CORS_*, CSP_*, HSTS_*),
+    // see the SECURITY HEADERS section in .env.example.
+    this.app.use(helmet(getHelmetOptions()));
+    this.app.use(cors(getCorsOptions()));
 
     // Enable compression early so that responses that follow will get gziped
     if (process.env.ENABLE_GZIP_COMPRESSION !== "false") {
@@ -658,7 +629,7 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
         const { default: sokigoFBProxy } = await import(
           `../apis/v${v}/middlewares/sokigo.fb.proxy.${v < 3 ? "js" : "ts"}`
         );
-        this.app.use(`/api/v${v}/fbproxy`, sokigoFBProxy());
+        this.app.use(`/api/v${v}/fbproxy`, proxyLimiter, sokigoFBProxy());
         logger.info(
           "FB_SERVICE_ACTIVE is set to %o in .env. Enabling Sokigo FB Proxy for API V%s",
           process.env.FB_SERVICE_ACTIVE,
@@ -685,7 +656,7 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
           `../apis/v${v}/middlewares/fme.server.proxy.${v < 3 ? "js" : "ts"}`
         );
 
-        this.app.use(`/api/v${v}/fmeproxy`, fmeServerProxy());
+        this.app.use(`/api/v${v}/fmeproxy`, proxyLimiter, fmeServerProxy());
         logger.info(
           "FME_SERVER_ACTIVE is set to %o in .env. Enabling FME-server proxy for API V%s",
           process.env.FME_SERVER_ACTIVE,
@@ -705,11 +676,12 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
    *
    * A proxy will be created for each of the active API versions.
    *
-   * @example If admin configures a key named `PROXY_GEOSERVER` and enables
-   * versions 1 and 2 of the API, the following endpoints will be made available:
+   * @example If admin configures a key named `PROXY_GEOSERVER`, the following
+   * endpoint will be made available: `/api/v3/proxy/geoserver`.
    *
-   * - `/api/v1/proxy/geoserver`
-   * - `/api/v2/proxy/geoserver`
+   * Optional per-proxy settings follow the same naming convention:
+   * `PROXY_<NAME>_USER`, `PROXY_<NAME>_PASSWORD`, `PROXY_<NAME>_STRIP_AUTH` and
+   * `PROXY_<NAME>_FORWARD_VALIDATED_USER`. See .env.example.
    *
    * @see https://github.com/hajkmap/Hajk/issues/824
    * @see https://github.com/hajkmap/Hajk/issues/1309
@@ -718,14 +690,46 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
     // Prepare a logger
     const l = log4js.getLogger("hajk.proxy");
     try {
+      // Suffixes used for per-proxy settings. These are NOT proxy targets.
+      const settingSuffixes = [
+        "_USER",
+        "_PASSWORD",
+        "_STRIP_AUTH",
+        "_FORWARD_VALIDATED_USER",
+      ];
+
       // Convert the settings from DOTENV to a nice Array of Objects.
       const proxyMap = Object.entries(process.env)
-        .filter(([k]) => k.startsWith("PROXY_"))
+        .filter(
+          ([k]) =>
+            k.startsWith("PROXY_") &&
+            !settingSuffixes.some((suffix) => k.endsWith(suffix))
+        )
         .map(([k, v]) => {
-          // Get rid of the leading "PROXY_" and convert to lower case
-          k = k.replace("PROXY_", "").toLowerCase();
-          return { context: k, target: v };
+          // Original key without "PROXY_" prefix, e.g. "GEOSERVER"
+          const rawName = k.replace("PROXY_", "");
+          return {
+            context: rawName.toLowerCase(),
+            target: v,
+            user: process.env[`PROXY_${rawName}_USER`] || "",
+            password: process.env[`PROXY_${rawName}_PASSWORD`] || "",
+            stripAuth: process.env[`PROXY_${rawName}_STRIP_AUTH`] === "true",
+            forwardValidatedUser:
+              process.env[`PROXY_${rawName}_FORWARD_VALIDATED_USER`] === "true",
+          };
         });
+
+      // AD header names (same as the rest of Hajk uses). Node lower-cases all
+      // incoming header names in req.headers.
+      const userHeader = (
+        process.env.AD_TRUSTED_HEADER || "X-Control-Header"
+      ).toLowerCase();
+      const groupHeader = (
+        process.env.AD_TRUSTED_GROUP_HEADER || "X-Control-Group-Header"
+      ).toLowerCase();
+      const emailHeader = (
+        process.env.AD_TRUSTED_EMAIL_HEADER || "X-Control-Email-Header"
+      ).toLowerCase();
 
       // Iterate enabled API versions and expose one proxy endpoint
       // for each version.
@@ -738,48 +742,126 @@ built-it compression by setting the ENABLE_GZIP_COMPRESSION option to "true" in 
             `Setting up proxy: /api/v${apiVersion}/proxy/${context} -> ${target}`
           );
 
-          // Create the proxy itself
+          // --- Per-proxy auth/identity handling ---------------------------
+          // Implemented as a plain Express middleware that runs BEFORE the
+          // proxy and mutates req.headers (which the proxy always copies to
+          // the outgoing request). It must NOT live in the proxy's proxyReq
+          // event: that event is skipped entirely for requests carrying an
+          // "Expect: 100-continue" header, which would let a client bypass
+          // header stripping/overwriting (identity spoofing) and silently
+          // disable the auth injection.
+          //
+          // NOTE on credentials: they are injected for EVERY request through
+          // this endpoint. Hajk performs no per-user authorization here. Any
+          // rights the service account has upstream (e.g. WFS-T writes) are
+          // available to anyone who can reach this backend, unless the
+          // upstream service authorizes each request per user (e.g. via the
+          // forwarded AD headers).
+          if (v.user && v.password) {
+            l.warn(
+              `Proxy "${context}": Basic auth enabled. The service account's credentials are injected for ALL requests through /api/v${apiVersion}/proxy/${context}. Do NOT grant this account write permissions (e.g. WFS-T) unless the upstream service authorizes requests per user, e.g. via the forwarded AD headers. Consider also setting PROXY_<NAME>_FORWARD_VALIDATED_USER=true so only validated identities are forwarded. See the generic proxy section in .env.example.`
+            );
+          }
+          if (v.forwardValidatedUser) {
+            l.info(
+              `Proxy "${context}": will forward only the validated AD user identity in the configured trusted user header (unvalidated identity headers are stripped).`
+            );
+          }
+
+          const basicCredentials =
+            v.user && v.password
+              ? Buffer.from(`${v.user}:${v.password}`).toString("base64")
+              : null;
+
+          const identityMiddleware = (
+            req: Request,
+            res: Response,
+            next: NextFunction
+          ) => {
+            if (basicCredentials) {
+              // Basic auth for the service account
+              req.headers["authorization"] = `Basic ${basicCredentials}`;
+            } else if (v.stripAuth) {
+              // Strip any incoming Authorization header (e.g. Kerberos/
+              // Negotiate tokens from Windows Auth) so the upstream service
+              // doesn't reject the request.
+              delete req.headers["authorization"];
+            }
+
+            // With PROXY_<NAME>_FORWARD_VALIDATED_USER, only forward the
+            // identity that extractUserContext has already accepted
+            // (trusted-IP check + header normalization. NOTE: no AD
+            // existence lookup is performed) instead of passing incoming AD
+            // headers through as-is. Otherwise a client that reaches this
+            // backend directly (bypassing the reverse proxy that normally
+            // sets the headers) could spoof any user identity upstream.
+            if (v.forwardValidatedUser) {
+              const validatedUser = res.locals?.authUser;
+              if (validatedUser) {
+                req.headers[userHeader] = String(validatedUser);
+              } else {
+                // No validated user (AD inactive, or header absent): make
+                // sure no unvalidated identity reaches the upstream service.
+                // The e-mail header is an identity signal in Hajk's
+                // header-based AD flow too, so it is stripped as well.
+                for (const header of [userHeader, groupHeader, emailHeader]) {
+                  Reflect.deleteProperty(req.headers, header);
+                }
+              }
+            }
+
+            next();
+          };
+
+          // Create the proxy itself. Express has already removed the mount
+          // path from req.url, so no path rewriting is needed.
+          const proxy = createProxyMiddleware<Request, Response>({
+            logger: l,
+            target: target,
+            changeOrigin: true,
+            ...(this.addXForwardedHeaders && { xfwd: true }),
+            ...(this.addQgisServiceUrlHeader && {
+              on: {
+                // Set the X-Qgis-Service-Url header so QGIS Server generates
+                // correct URLs in its responses. See #1774.
+                proxyReq: (proxyReq: ClientRequest, req: Request) => {
+                  const proto = String(
+                    req.headers["x-forwarded-proto"] || req.protocol
+                  )
+                    .split(",")[0]
+                    .trim();
+                  const host = String(
+                    req.headers["x-forwarded-host"] || req.headers.host
+                  )
+                    .split(",")[0]
+                    .split(":")[0]
+                    .trim();
+                  const port = String(req.headers["x-forwarded-port"] || "")
+                    .split(",")[0]
+                    .trim();
+                  const hostWithPort =
+                    port && port !== "443" && port !== "80"
+                      ? `${host}:${port}`
+                      : host;
+                  const publicPath = req.originalUrl.split("?")[0];
+                  const serviceUrl = `${proto}://${hostWithPort}${publicPath}`;
+                  proxyReq.setHeader("X-Qgis-Service-Url", serviceUrl);
+                },
+              },
+            }),
+          });
+
+          // NOTE: identityMiddleware runs as Express middleware, which only
+          // sees regular HTTP requests. If a proxy config ever enables
+          // WebSockets (ws: true), upgrade requests bypass Express entirely
+          // and would reach the target with the client's original headers,
+          // unstripped and unauthenticated. Do not add ws support here
+          // without moving the header sanitation into the upgrade path too.
           this.app.use(
             `/api/v${apiVersion}/proxy/${context}`,
-            createProxyMiddleware({
-              logger: l,
-              target: target,
-              changeOrigin: true,
-              ...(this.addXForwardedHeaders && { xfwd: true }),
-              pathRewrite: {
-                [`^/api/v${apiVersion}/proxy/${context}`]: "", // remove base path
-              },
-              ...(this.addQgisServiceUrlHeader && {
-                on: {
-                  // Set the X-Qgis-Service-Url header so QGIS Server generates
-                  // correct URLs in its responses. See #1774.
-                  proxyReq: (proxyReq: ClientRequest, req: IncomingMessage) => {
-                    const expressReq = req as Request;
-                    const proto = String(
-                      req.headers["x-forwarded-proto"] || expressReq.protocol
-                    )
-                      .split(",")[0]
-                      .trim();
-                    const host = String(
-                      req.headers["x-forwarded-host"] || req.headers.host
-                    )
-                      .split(",")[0]
-                      .split(":")[0]
-                      .trim();
-                    const port = String(req.headers["x-forwarded-port"] || "")
-                      .split(",")[0]
-                      .trim();
-                    const hostWithPort =
-                      port && port !== "443" && port !== "80"
-                        ? `${host}:${port}`
-                        : host;
-                    const publicPath = expressReq.originalUrl.split("?")[0];
-                    const serviceUrl = `${proto}://${hostWithPort}${publicPath}`;
-                    proxyReq.setHeader("X-Qgis-Service-Url", serviceUrl);
-                  },
-                },
-              }),
-            })
+            proxyLimiter,
+            identityMiddleware,
+            proxy
           );
         });
       }

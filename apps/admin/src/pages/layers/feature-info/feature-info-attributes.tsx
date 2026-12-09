@@ -29,6 +29,8 @@ import {
 
 interface FeatureInfoAttributesProps {
   attributes: DescribeFeatureProperty[] | undefined;
+  /** A layer is chosen, so an empty list means the service listed none. */
+  layerChosen?: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -64,6 +66,7 @@ export default memo(FeatureInfoAttributes);
 
 function FeatureInfoAttributes({
   attributes,
+  layerChosen = false,
   isLoading,
   isError,
   onRetry,
@@ -80,12 +83,21 @@ function FeatureInfoAttributes({
 
   const visible = useMemo(() => {
     const term = filter.trim().toLowerCase();
-    return (attributes ?? []).filter((a) => {
-      const isLink = linkAttributes.has(a.name);
-      if (mode === "documentLink" && !isLink) return false;
-      if (mode === "value" && isLink) return false;
-      return a.name.toLowerCase().includes(term);
-    });
+    // Links are found in the test object's values, so they are listed even
+    // when the service lists no attributes.
+    const listed =
+      mode === "documentLink"
+        ? [...linkAttributes].map(
+            (name, index) =>
+              attributes?.find((a) => a.name === name) ?? {
+                index,
+                name,
+                localType: "",
+                type: "",
+              },
+          )
+        : (attributes ?? []).filter((a) => !linkAttributes.has(a.name));
+    return listed.filter((a) => a.name.toLowerCase().includes(term));
   }, [attributes, filter, mode, linkAttributes]);
 
   const renderItem = (attribute: DescribeFeatureProperty) => {
@@ -185,7 +197,11 @@ function FeatureInfoAttributes({
         size="small"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        placeholder={t("layers.featureInfo.searchAttributes")}
+        placeholder={t(
+          mode === "documentLink"
+            ? "layers.featureInfo.searchDocumentLinks"
+            : "layers.featureInfo.searchAttributes",
+        )}
         slotProps={{
           input: {
             startAdornment: (
@@ -216,9 +232,13 @@ function FeatureInfoAttributes({
       )}
       <List dense sx={{ overflow: "auto", flex: 1, minHeight: 0, mt: 1 }}>
         {visible.map(renderItem)}
-        {!isLoading && !isError && attributes?.length === 0 && (
+        {mode === "value" && !isLoading && !isError && attributes?.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>
-            {t("layers.featureInfo.noAttributes")}
+            {t(
+              layerChosen
+                ? "layers.featureInfo.noAttributesListed"
+                : "layers.featureInfo.noAttributes",
+            )}
           </Typography>
         )}
       </List>

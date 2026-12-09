@@ -30,6 +30,7 @@ import GroupSettings from "./pages/groups/settings.tsx";
 import FormComponentsExamplePage from "./pages/examples/index.tsx";
 import DatabasePage from "./pages/database/index.tsx";
 import DeletedItemsPage from "./pages/deleted/index.tsx";
+import FeedbackPage from "./pages/feedback/index.tsx";
 import { SquareSpinnerComponent } from "./components/progress/square-progress.jsx";
 
 const queryClient = new QueryClient({
@@ -118,6 +119,10 @@ const router = createBrowserRouter(
         {
           path: "deleted",
           element: <DeletedItemsPage />,
+        },
+        {
+          path: "feedback",
+          element: <FeedbackPage />,
         },
       ],
     },

@@ -271,6 +271,7 @@ const defaultState = {
   timeSliderEnd: "",
   maxZoom: -1,
   minZoom: -1,
+  opacity: 1,
   wmtsCapabilities: null,
   wmtsLayers: [],
   wmtsTileMatrixSets: [],
@@ -933,6 +934,7 @@ class WMTSLayerForm extends Component {
       timeSliderEnd: this.getValue("timeSliderEnd"),
       maxZoom: this.getValue("maxZoom"),
       minZoom: this.getValue("minZoom"),
+      opacity: this.getValue("opacity"),
     };
   }
 
@@ -950,6 +952,8 @@ class WMTSLayerForm extends Component {
       return value === 0 ? -1 : value;
     }
 
+    if (fieldName === "opacity")
+      value = value === "" ? "" : parseFloat(Number(value).toFixed(2));
     if (fieldName === "date") value = create_date();
     if (fieldName === "dimensions") {
       value = parseDimensions(value);
@@ -1008,6 +1012,7 @@ class WMTSLayerForm extends Component {
       "origins",
       "resolutions",
       "matrixIds",
+      "opacity",
     ];
     var errors = [];
 
@@ -1078,6 +1083,11 @@ class WMTSLayerForm extends Component {
           valid = false;
         }
         break;
+      case "opacity":
+        if (value === "" || isNaN(value) || value < 0 || value > 1) {
+          valid = false;
+        }
+        break;
       case "minZoom":
       case "maxZoom":
         if (!number(value) || empty(value)) {
@@ -1097,7 +1107,7 @@ class WMTSLayerForm extends Component {
       } else {
         this.setState({
           validationErrors: this.state.validationErrors.filter(
-            (v) => v !== fieldName,
+            (v) => v !== fieldName
           ),
         });
       }
@@ -1191,7 +1201,7 @@ class WMTSLayerForm extends Component {
             className={this.getValidationClass("caption")}
             onChange={(e) => {
               this.setState({ caption: e.target.value }, () =>
-                this.validateField("caption"),
+                this.validateField("caption")
               );
             }}
           />
@@ -1233,6 +1243,26 @@ class WMTSLayerForm extends Component {
           >
             Välj fil {imageLoader}
           </span>
+        </div>
+        <div>
+          <label>Opacitet*</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            max="1"
+            ref="input_opacity"
+            value={this.state.opacity}
+            className={`${this.getValidationClass(
+              "opacity"
+            )} control-fixed-width`}
+            onChange={(e) => {
+              const v = e.target.value;
+              this.setState({ opacity: v }, () =>
+                this.validateField("opacity")
+              );
+            }}
+          />
         </div>
         <div>
           <label>
@@ -1277,7 +1307,7 @@ class WMTSLayerForm extends Component {
             onChange={(e) => {
               const v = e.target.value;
               this.setState({ maxZoom: v }, () =>
-                this.validateField("maxZoom"),
+                this.validateField("maxZoom")
               );
             }}
           />
@@ -1428,7 +1458,10 @@ class WMTSLayerForm extends Component {
             type="text"
             ref="input_projection"
             onChange={(e) => {
-              this.setState({ crossOrigin: e.target.value });
+              const v = e.target.value;
+              this.setState({ projection: v }, () =>
+                this.validateField("projection", v)
+              );
             }}
             value={this.state.projection}
             className={this.getValidationClass("projection")}
@@ -1770,7 +1803,7 @@ class WMTSLayerForm extends Component {
             onChange={(e) => {
               const v = e.target.value;
               this.setState({ attribution: e.target.value }, () =>
-                this.validateField("attribution", v),
+                this.validateField("attribution", v)
               );
             }}
             value={this.state.attribution}
@@ -1799,7 +1832,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoTitle: v }, () =>
-                  this.validateField("infoTitle", v),
+                  this.validateField("infoTitle", v)
                 );
               }}
               value={this.state.infoTitle}
@@ -1814,7 +1847,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoText: v }, () =>
-                  this.validateField("infoText", v),
+                  this.validateField("infoText", v)
                 );
               }}
               value={this.state.infoText}
@@ -1829,7 +1862,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoUrl: v }, () =>
-                  this.validateField("infoUrl", v),
+                  this.validateField("infoUrl", v)
                 );
               }}
               value={this.state.infoUrl}
@@ -1844,7 +1877,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoUrlText: v }, () =>
-                  this.validateField("infoUrlText", v),
+                  this.validateField("infoUrlText", v)
                 );
               }}
               value={this.state.infoUrlText}
@@ -1859,7 +1892,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoOpenDataLink: v }, () =>
-                  this.validateField("infoOpenDataLink", v),
+                  this.validateField("infoOpenDataLink", v)
                 );
               }}
               value={this.state.infoOpenDataLink}
@@ -1874,7 +1907,7 @@ class WMTSLayerForm extends Component {
               onChange={(e) => {
                 const v = e.target.value;
                 this.setState({ infoOwner: v }, () =>
-                  this.validateField("infoOwner", v),
+                  this.validateField("infoOwner", v)
                 );
               }}
               value={this.state.infoOwner}
