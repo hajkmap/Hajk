@@ -169,6 +169,15 @@ const KNOWN_TOOL_TYPES = [
   { type: "timeslider", title: "Tidslinje" },
 ];
 
+// The client matches plugin types case-insensitively, so a map config may
+// spell a known type differently ("AttributeEditor").
+function toKnownToolType(type) {
+  const known = KNOWN_TOOL_TYPES.find(
+    (k) => k.type.toLowerCase() === type.toLowerCase()
+  );
+  return known ? known.type : type;
+}
+
 const TOOL_TARGETS = new Set(["toolbar", "left", "right", "control"]);
 
 function toOptionNumber(value) {
@@ -326,7 +335,7 @@ async function readMapConfigAndPopulateMap(file) {
   const toolsToConnectToMap = [];
   const toolIdsOnThisMap = new Set();
   for await (const t of mapConfig.tools) {
-    const toolType = t.type;
+    const toolType = toKnownToolType(t.type);
 
     // map_1.json still lists the removed "measure" plugin. Don't create it.
     if (toolType === "measure") {
