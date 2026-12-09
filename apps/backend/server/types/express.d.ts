@@ -1,6 +1,5 @@
 // eslint-disable-next-line
 import * as express from "express";
-import type { AuthStrategy } from "@prisma/client";
 
 declare global {
   namespace Express {
@@ -8,7 +7,10 @@ declare global {
       id: string;
       fullName: string;
       email: string;
-      strategy: AuthStrategy;
+    }
+
+    interface Request {
+      user?: User;
     }
   }
 }

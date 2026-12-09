@@ -10,7 +10,6 @@ const SEARCH_FORM_KEYS = [
   "description",
   "metadata",
   "options",
-  "roleId",
   "searchSettings",
   "infoClickSettings",
 ] as const;
@@ -23,7 +22,6 @@ const EDITING_FORM_KEYS = [
   "description",
   "metadata",
   "options",
-  "roleId",
   "searchSettings",
 ] as const;
 

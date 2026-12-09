@@ -3,7 +3,6 @@ import { Alert, Box, Button, Typography, Avatar, Tooltip } from "@mui/material";
 import CircularProgress from "../components/progress/circular-progress";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { useUser } from "../api/users";
 import UndoButtons from "./undo/undo-buttons";
 import type { UndoControls } from "./undo/use-undo-stack";
 
@@ -77,12 +76,10 @@ const FormActionPanel: React.FC<FormActionProps> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: createdUser } = useUser(createdBy ?? "");
-  const { data: lastSavedUser } = useUser(lastSavedBy ?? "");
 
   const formatDate = (d?: string) => (d ? new Date(d).toLocaleString() : "");
-  const createdName = createdUser?.fullName ?? createdBy ?? "";
-  const lastSavedName = lastSavedUser?.fullName ?? lastSavedBy ?? "";
+  const createdName = createdBy ?? "";
+  const lastSavedName = lastSavedBy ?? "";
 
   const handleCancel = () => {
     if (onCancel) {

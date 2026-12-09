@@ -3,10 +3,7 @@ import LayersIcon from "@mui/icons-material/Layers";
 import HandymanIcon from "@mui/icons-material/Handyman";
 import CollectionsIcon from "@mui/icons-material/Collections";
 import NetworkPingIcon from "@mui/icons-material/NetworkPing";
-import GroupIcon from "@mui/icons-material/Group";
-import Diversity2Icon from "@mui/icons-material/Diversity2";
 import DashboardIcon from "@mui/icons-material/Dashboard";
-import PersonIcon from "@mui/icons-material/Person";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ExampleIcon from "@mui/icons-material/Code";
 import StorageIcon from "@mui/icons-material/Storage";
@@ -68,24 +65,6 @@ export const SIDEBAR_MENU = [
         to: "/display-layers",
         titleKey: "navBar.servicesAndLayers.displayLayers",
         icon: <LayersIcon />,
-      },
-    ],
-  },
-  {
-    to: "",
-    titleKey: "navBar.user",
-    collapsible: true,
-    icon: <PersonIcon />,
-    subItems: [
-      {
-        to: "/users",
-        titleKey: "common.users",
-        icon: <GroupIcon />,
-      },
-      {
-        to: "/user-roles",
-        titleKey: "common.userRoles",
-        icon: <Diversity2Icon />,
       },
     ],
   },

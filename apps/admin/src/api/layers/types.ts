@@ -1,5 +1,3 @@
-import { Role } from "../users";
-
 export type LayerKind = "display" | "search" | "editing";
 
 export interface Layer {
@@ -262,15 +260,6 @@ export interface LayerUsageSummaryApiResponse {
   summary: Record<string, LayerUsageSummaryEntry>;
 }
 
-export interface RoleOnLayer {
-  layerId: string;
-  roleId: string;
-  role: Role;
-}
-export interface RoleOnLayerCreateAndUpdateInput {
-  layerId: string;
-  roleId: string;
-}
 export const infoClickFormat = [
   { title: "application/json", value: "application/json" },
   { title: "application/vnd.ogc.gml", value: "application/vnd.ogc.gml" },

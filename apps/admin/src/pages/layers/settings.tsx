@@ -30,8 +30,6 @@ import {
   LayerUpdateInput,
   useUpdateLayer,
   useServiceByLayerId,
-  useCreateAndUpdateRoleOnLayer,
-  useGetRoleOnLayerByLayerId,
 } from "../../api/layers";
 import { SquareSpinnerComponent } from "../../components/progress/square-progress";
 import FormActionPanel from "../../components/form-action-panel";
@@ -45,7 +43,6 @@ import {
   SERVICE_TYPE,
 } from "../../api/services";
 import AvailableLayersGrid from "./available-layers-grid";
-import { useRoles } from "../../api/users";
 import { HttpError } from "../../lib/http-error";
 import FormContainer from "../../components/form-components/form-container";
 import LayerInfoClickModal from "./components/layer-infoclick-modal";
@@ -138,7 +135,6 @@ export default function LayerSettings() {
   const fromService = searchParams.get("fromService");
   const { data: layer, isLoading, isError } = useLayerById(layerId ?? "");
   const { mutateAsync: updateLayer, status: updateStatus } = useUpdateLayer();
-  const { mutateAsync: createRoleOnLayer } = useCreateAndUpdateRoleOnLayer();
   const {
     mutateAsync: removeLayer,
     isPending: isDeletingLayer,
@@ -146,8 +142,6 @@ export default function LayerSettings() {
   } = useDeleteLayer(layer?.serviceId ?? fromService ?? "");
   const { palette } = useTheme();
   const { data: services } = useServices();
-  const { data: roles } = useRoles();
-  const { data: roleOnLayer } = useGetRoleOnLayerByLayerId(layerId ?? "");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const { data: service, isLoading: serviceLoading } = useServiceByLayerId(
@@ -281,8 +275,8 @@ export default function LayerSettings() {
 
   const layerFormBaseline = useMemo(
     () =>
-      layer ? buildLayerSettingsFormValues(layer, roleOnLayer?.roleId) : null,
-    [layer, roleOnLayer?.roleId],
+      layer ? buildLayerSettingsFormValues(layer) : null,
+    [layer],
   );
 
   const savedInfoboxDefinition = layer?.infoClickSettings?.definition ?? "";
@@ -308,7 +302,7 @@ export default function LayerSettings() {
   // The fields and the chosen layers share one undo stack. Undo puts a step
   // back on the tab where it was made.
   const history = useUndoStack({
-    itemKey: layer ? `${layer.id}:${roleOnLayer?.roleId ?? ""}` : undefined,
+    itemKey: layer?.id,
     place: activeTab,
     onReveal: (tab) => setActiveTab(tab as LayerSettingsTab),
     disabled: updateStatus === "pending",
@@ -345,9 +339,6 @@ export default function LayerSettings() {
       ? editingOptionsToSave(data.options)
       : undefined;
 
-  const watchRoleIdInput = useWatch({ control, name: "roleId" }) as
-    | string
-    | undefined;
   // Saving waits until "Tillgänglig till" lies after "Tillgänglig från".
   const [watchVisible, watchVisibleFrom, watchVisibleUntil] = useWatch({
     control,
@@ -418,13 +409,6 @@ export default function LayerSettings() {
         t("layers.updateLayerSuccess", { name: layerData.name }),
         toastOptions,
       );
-
-      if (watchRoleIdInput) {
-        await createRoleOnLayer({
-          layerId: layer?.id ?? "",
-          roleId: watchRoleIdInput,
-        });
-      }
     } catch (error) {
       console.error("Failed to update layer:", error);
       toast.error(
@@ -577,7 +561,6 @@ export default function LayerSettings() {
                   isSearchLayer={isSearchLayer}
                   service={service}
                   services={services}
-                  roles={roles}
                 />
               </Box>
 

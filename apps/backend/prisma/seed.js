@@ -1156,33 +1156,6 @@ async function populateLayerTrees() {
   );
 }
 
-async function createBaseRoles() {
-  const baseRoles = [
-    {
-      id: "0001",
-      code: "SUPERUSER",
-      title: "roles.superuserTitle",
-      description: "roles.superuserDescription",
-      systemCriticalRole: true,
-    },
-    {
-      id: "0002",
-      code: "ADMIN",
-      title: "roles.adminTitle",
-      description: "roles.adminDescription",
-      systemCriticalRole: true,
-    },
-  ];
-
-  for await (const role of baseRoles) {
-    await prisma.role.create({
-      data: {
-        ...role,
-      },
-    });
-  }
-}
-
 /**
  * Converts a title string to a URL-safe lowercase slug.
  * Mirrors the logic in server/apis/v3/utils/slugify.ts.
@@ -1609,10 +1582,6 @@ async function main() {
   // with its settings and draw order, and its background layers — read from
   // each map's layerswitcher config and kept apart from the tool from here on.
   await populateLayerTrees();
-
-  // Base roles (e.g. SUPERUSER, ADMIN) for map/layer/tool restrictions and future IdP group mapping.
-  // Local users are not seeded: identities come from Keycloak or another external IdP.
-  await createBaseRoles();
 
   // Seed documents from App_Data/documents/ into DocumentFolder + Document tables.
   await seedDocuments();

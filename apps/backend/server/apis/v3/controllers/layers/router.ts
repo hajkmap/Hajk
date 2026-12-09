@@ -19,6 +19,4 @@ export default express
   .post("/", validatePayload(LayerCreateSchema), controller.createLayer)
   .post("/:id/restore", controller.restoreLayer)
   .patch("/:id", validatePayload(LayerUpdateSchema), controller.updateLayer)
-  .delete("/:id", controller.deleteLayer)
-  .get("/role/:id", controller.getRoleOnLayerByLayerId)
-  .post("/role", controller.createAndUpdateRoleOnLayer);
+  .delete("/:id", controller.deleteLayer);

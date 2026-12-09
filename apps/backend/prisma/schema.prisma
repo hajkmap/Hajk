@@ -6,121 +6,6 @@ datasource db {
   provider = "postgresql"
 }
 
-model Session {
-  id        String   @id
-  sid       String   @unique
-  data      String
-  expiresAt DateTime
-}
-
-model LocalAccount {
-  id       String    @id @default(cuid())
-  userId   String    @unique
-  email    String    @unique
-  password String
-  fullName String
-  expires  DateTime?
-  user     User      @relation(fields: [userId], references: [id])
-}
-
-model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  fullName     String
-  strategy     AuthStrategy
-  localAccount LocalAccount?
-  roles        RoleOnUser[]
-}
-
-model Role {
-  id                  String                @id @default(cuid())
-  code                String                @unique
-  title               String?
-  description         String?
-  systemCriticalRole  Boolean               @default(false)
-  users               RoleOnUser[]
-  RoleOnMap           RoleOnMap[]
-  RoleOnDisplayLayer  RoleOnDisplayLayer[]
-  RoleOnSearchLayer   RoleOnSearchLayer[]
-  RoleOnEditingLayer  RoleOnEditingLayer[]
-  RoleOnLayerInstance RoleOnLayerInstance[]
-  RoleOnToolInstance  RoleOnToolInstance[]
-  RoleOnGroup         RoleOnGroup[]
-}
-
-model RoleOnUser {
-  userId String
-  roleId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([userId, roleId])
-}
-
-model RoleOnMap {
-  mapId  Int
-  roleId String
-  map    Map    @relation(fields: [mapId], references: [id], onDelete: Cascade)
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([mapId, roleId])
-}
-
-model RoleOnDisplayLayer {
-  displayLayerId String
-  roleId         String?
-  displayLayer   DisplayLayer @relation(fields: [displayLayerId], references: [id], onDelete: Cascade)
-  role           Role?        @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([displayLayerId])
-}
-
-model RoleOnSearchLayer {
-  searchLayerId String
-  roleId        String?
-  searchLayer   SearchLayer @relation(fields: [searchLayerId], references: [id], onDelete: Cascade)
-  role          Role?       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([searchLayerId])
-}
-
-model RoleOnEditingLayer {
-  editingLayerId String
-  roleId         String?
-  editingLayer   EditingLayer @relation(fields: [editingLayerId], references: [id], onDelete: Cascade)
-  role           Role?        @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([editingLayerId])
-}
-
-model RoleOnLayerInstance {
-  layerInstanceId String
-  roleId          String
-  role            Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  layerInstance   LayerInstance @relation(fields: [layerInstanceId], references: [id], onDelete: Cascade)
-
-  @@id([layerInstanceId, roleId])
-}
-
-model RoleOnToolInstance {
-  toolInstanceId Int          @map("toolId")
-  roleId         String
-  toolInstance   ToolInstance @relation(fields: [toolInstanceId], references: [id], onDelete: Cascade)
-  role           Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([toolInstanceId, roleId])
-  @@map("RoleOnTool")
-}
-
-model RoleOnGroup {
-  groupId String
-  roleId  String
-  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  role    Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([groupId, roleId])
-}
-
 model Map {
   id                Int                 @id @default(autoincrement())
   locked            Boolean             @default(false)
@@ -143,7 +28,6 @@ model Map {
   tools             ToolsOnMaps[]
   /// Background layers, and the search and editing layers the map uses.
   layers            LayerInstance[]
-  restrictedToRoles RoleOnMap[]
   themes            Theme[]
   /// Top level of the map's layer tree.
   treeItems         MapTreeItem[]
@@ -244,7 +128,6 @@ model ToolInstance {
   deletedAt         DateTime?            @db.Timestamptz(3)
   toolType          ToolType             @relation(fields: [type], references: [type])
   maps              ToolsOnMaps[]
-  restrictedToRoles RoleOnToolInstance[]
   documentFolders   DocumentFolder[]
   documents         Document[]
 }
@@ -300,7 +183,6 @@ model Group {
   visibleForGroups  String[]            @default([])
   /// A search group's layers. A layer group's content is in `items`.
   layers            LayerInstance[]
-  restrictedToRoles RoleOnGroup[]
   /// The group's own content, in order.
   items             GroupItem[]         @relation("GroupItems")
   /// Places where this group is linked into another group.
@@ -438,7 +320,6 @@ model DisplayLayer {
   lastSavedBy                 String?
   lastSavedDate               DateTime?            @db.Timestamptz(3)
   deletedAt                   DateTime?            @db.Timestamptz(3)
-  restrictedToRoles           RoleOnDisplayLayer[]
   instances                   LayerInstance[]
   options                     Json                 @default("{}")
   /// The AD groups whose members get the layer while the backend looks users up in AD (AD_LOOKUP_ACTIVE); none means everyone.
@@ -483,7 +364,6 @@ model SearchLayer {
   lastSavedBy         String?
   lastSavedDate       DateTime?           @db.Timestamptz(3)
   deletedAt           DateTime?           @db.Timestamptz(3)
-  restrictedToRoles   RoleOnSearchLayer[]
   instances           LayerInstance[]
   /// Availability only: `visible`, `visibleFrom`, `visibleUntil`.
   options             Json                @default("{}")
@@ -509,7 +389,6 @@ model EditingLayer {
   lastSavedBy       String?
   lastSavedDate     DateTime?            @db.Timestamptz(3)
   deletedAt         DateTime?            @db.Timestamptz(3)
-  restrictedToRoles RoleOnEditingLayer[]
   instances         LayerInstance[]
   options           Json                 @default("{}")
   /// The AD groups whose members get the layer while the backend looks users up in AD (AD_LOOKUP_ACTIVE); none means everyone.
@@ -536,7 +415,6 @@ model LayerInstance {
   group             Group?                @relation(fields: [groupId], references: [id], onDelete: Cascade)
   /// BACKGROUND for a map's background layers; search and editing layers have none.
   usage             UseType?
-  restrictedToRoles RoleOnLayerInstance[]
   infoClickActive   Boolean               @default(true)
   visibleAtStart    Boolean               @default(false)
   zIndex            Int                   @default(0)
@@ -724,12 +602,6 @@ enum ServerType {
 enum UseType {
   BACKGROUND
   FOREGROUND
-}
-
-enum AuthStrategy {
-  LOCAL
-  AZURE_AD
-  GITHUB
 }
 
 enum GroupType {

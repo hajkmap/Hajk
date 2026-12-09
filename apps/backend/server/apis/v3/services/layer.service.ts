@@ -829,9 +829,6 @@ class LayerService {
       await transaction.layerInstance.deleteMany({
         where: { displayLayerId: id },
       });
-      await transaction.roleOnDisplayLayer.deleteMany({
-        where: { displayLayerId: id },
-      });
       await transaction.displayLayer.updateMany({
         where: { id, deletedAt: null },
         data: {
@@ -869,9 +866,6 @@ class LayerService {
       await transaction.layerInstance.deleteMany({
         where: { searchLayerId: id },
       });
-      await transaction.roleOnSearchLayer.deleteMany({
-        where: { searchLayerId: id },
-      });
       await transaction.searchLayer.updateMany({
         where: { id, deletedAt: null },
         data: {
@@ -906,9 +900,6 @@ class LayerService {
       );
     }
     await transaction.layerInstance.deleteMany({
-      where: { editingLayerId: id },
-    });
-    await transaction.roleOnEditingLayer.deleteMany({
       where: { editingLayerId: id },
     });
     await transaction.editingLayer.updateMany({
@@ -1052,87 +1043,6 @@ class LayerService {
       })),
       ...usage,
     ];
-  }
-
-  async getRoleOnLayerByLayerId(layerId: string) {
-    const kind = await resolveLayerKind(layerId);
-    if (kind === "search") {
-      return prisma.roleOnSearchLayer.findFirst({
-        where: { searchLayerId: layerId },
-        include: { role: true },
-      });
-    }
-    if (kind === "editing") {
-      return prisma.roleOnEditingLayer.findFirst({
-        where: { editingLayerId: layerId },
-        include: { role: true },
-      });
-    }
-    return prisma.roleOnDisplayLayer.findFirst({
-      where: { displayLayerId: layerId },
-      include: { role: true },
-    });
-  }
-
-  async createAndUpdateRoleOnLayer(data: {
-    layerId: string;
-    roleId: string;
-    layerKind?: LayerKind;
-  }) {
-    const kind =
-      data.layerKind ?? (await resolveLayerKind(data.layerId)) ?? "display";
-
-    if (kind === "search") {
-      const existingEntry = await prisma.roleOnSearchLayer.findFirst({
-        where: { searchLayerId: data.layerId },
-      });
-      if (existingEntry) {
-        return prisma.roleOnSearchLayer.update({
-          where: { searchLayerId: data.layerId },
-          data: { roleId: data.roleId },
-        });
-      }
-      return prisma.roleOnSearchLayer.create({
-        data: {
-          searchLayerId: data.layerId,
-          roleId: data.roleId,
-        },
-      });
-    }
-
-    if (kind === "editing") {
-      const existingEntry = await prisma.roleOnEditingLayer.findFirst({
-        where: { editingLayerId: data.layerId },
-      });
-      if (existingEntry) {
-        return prisma.roleOnEditingLayer.update({
-          where: { editingLayerId: data.layerId },
-          data: { roleId: data.roleId },
-        });
-      }
-      return prisma.roleOnEditingLayer.create({
-        data: {
-          editingLayerId: data.layerId,
-          roleId: data.roleId,
-        },
-      });
-    }
-
-    const existingEntry = await prisma.roleOnDisplayLayer.findFirst({
-      where: { displayLayerId: data.layerId },
-    });
-    if (existingEntry) {
-      return prisma.roleOnDisplayLayer.update({
-        where: { displayLayerId: data.layerId },
-        data: { roleId: data.roleId },
-      });
-    }
-    return prisma.roleOnDisplayLayer.create({
-      data: {
-        displayLayerId: data.layerId,
-        roleId: data.roleId,
-      },
-    });
   }
 }
 

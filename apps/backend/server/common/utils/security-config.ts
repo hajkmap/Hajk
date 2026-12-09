@@ -38,8 +38,8 @@ function parseCspDirectives(): CspDirectives {
 /**
  * Options for the cors middleware.
  *
- * With an explicit list of origins, credentials (i.e. the session cookie that
- * Admin relies on) are allowed unless CORS_ALLOW_CREDENTIALS=false. Browsers
+ * With an explicit list of origins, credentials (e.g. Windows auth, which
+ * Admin sends along) are allowed unless CORS_ALLOW_CREDENTIALS=false. Browsers
  * never allow credentials together with "*", so then they're never allowed.
  */
 export function getCorsOptions(): CorsOptions {

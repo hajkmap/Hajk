@@ -9,7 +9,6 @@ export interface Group {
   options: Record<string, unknown>;
   /** The AD groups whose members get the group; none means everyone. */
   visibleForGroups: string[];
-  restrictedToRoles?: GroupRole[];
   createdBy?: string;
   createdDate?: string;
   lastSavedBy?: string;
@@ -52,30 +51,15 @@ export interface GroupUpdateInput {
   locked?: boolean;
   options?: Record<string, unknown>;
   visibleForGroups?: string[];
-  restrictedToRoles?: GroupRoleUpdateInput[];
 }
 
 export interface GroupLayerCreateInput {
   layerId: string;
 }
 
-export interface GroupRole {
-  groupId: string;
-  roleId: string;
-  role?: {
-    id: string;
-    code: string;
-    title?: string | null;
-  };
-}
-
 export interface UpdateGroupVariables {
   groupId: string;
   data: GroupUpdateInput;
-}
-
-export interface GroupRoleUpdateInput {
-  roleId: string;
 }
 
 export enum GroupType {

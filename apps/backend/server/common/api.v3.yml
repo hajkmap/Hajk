@@ -9,7 +9,7 @@ tags:
   - name: Client-accessible
     description: Resources necessary to load a working map in client
   - name: Admin only
-    description: Resources that modify the database content and required an authorized user
+    description: Resources for Admin. Only members of the AD groups in RESTRICT_ADMIN_ACCESS_TO_AD_GROUPS may use them, see restrict.admin.ts for the rules when AD lookup is off.
   - name: Specification
     description: The OpenAPI specification
 paths:
@@ -36,7 +36,7 @@ paths:
       tags:
         - Admin only
       summary: Forget the users and groups kept from AD
-      description: The backend keeps each user's AD groups once read. This makes it read them from AD again, e.g. after a membership changed. Allowed for the groups in RESTRICT_ADMIN_ACCESS_TO_AD_GROUPS.
+      description: The backend keeps each user's AD groups once read. This makes it read them from AD again, e.g. after a membership changed.
       responses:
         200:
           description: Whether anything was flushed; false while the backend doesn't look users up in AD
@@ -152,7 +152,7 @@ paths:
     delete:
       tags:
         - Admin only
-      description: Soft delete — the map is hidden but kept in the database with its layer tree, settings, tool placements and roles, so it can be restored
+      description: Soft delete — the map is hidden but kept in the database with its layer tree, settings and tool placements, so it can be restored
       parameters:
         - name: mapName
           in: path

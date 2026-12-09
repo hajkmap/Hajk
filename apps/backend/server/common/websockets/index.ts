@@ -1,8 +1,39 @@
-import { type Server } from "http";
+import { type IncomingMessage, type Server, STATUS_CODES } from "http";
 import crypto from "crypto";
+import type { Request } from "express";
 import { type WebSocket, WebSocketServer } from "ws";
 import log4js from "../utils/hajk-logger.ts";
 import WebSocketMessageHandler from "./web-socket-message-handler.ts";
+import ad from "../../apis/v3/services/activedirectory.service.ts";
+import { checkAdminAccess } from "../../apis/v3/middlewares/restrict.admin.ts";
+
+const logger = log4js.getLogger("websockets");
+
+/**
+ * Runs the admin access check for a websocket upgrade request. The AD
+ * service reads the user from an Express request, so we give it the little
+ * of one that it uses: get() for headers and the connection.
+ */
+async function getAdminAccessStatus(request: IncomingMessage) {
+  const expressLikeRequest = {
+    connection: request.socket,
+    get: (name: string) => {
+      const value = request.headers[name.toLowerCase()];
+      return Array.isArray(value) ? value.join(",") : value;
+    },
+  } as unknown as Request;
+
+  try {
+    const user = ad.getUserFromRequestHeader(expressLikeRequest);
+    return await checkAdminAccess(user, request.url ?? "");
+  } catch (error) {
+    // E.g. the request comes from an IP that isn't in AD_TRUSTED_PROXY_IPS
+    logger.warn(
+      `Admin access check for websocket failed: ${(error as Error).message}`
+    );
+    return 403;
+  }
+}
 
 export interface CustomWebSocket extends WebSocket {
   uuid: string;
@@ -24,8 +55,6 @@ function broadcastToClients(clients: Set<WebSocket>) {
 }
 
 export default async (expressServer: Server) => {
-  const logger = log4js.getLogger("websockets");
-
   logger.debug("Initiating WebSockets");
 
   const wss = new WebSocketServer({
@@ -39,8 +68,22 @@ export default async (expressServer: Server) => {
 
     // Only handle upgrade requests for the WebSocket path
     if (request.url === "/api/v3/websockets") {
-      wss.handleUpgrade(request, socket, head, (websocket) => {
-        wss.emit("connection", websocket, request);
+      // Websockets are only used by Admin, so the same check as for the
+      // admin-only API endpoints applies. Express middleware doesn't run for
+      // upgrade requests, so we must do it here.
+      void getAdminAccessStatus(request).then((status) => {
+        if (status !== 200) {
+          logger.warn(
+            `Rejecting upgrade request for "${request.url}" with status ${status}`
+          );
+          socket.end(
+            `HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nConnection: close\r\n\r\n`
+          );
+          return;
+        }
+        wss.handleUpgrade(request, socket, head, (websocket) => {
+          wss.emit("connection", websocket, request);
+        });
       });
     } else {
       logger.trace(

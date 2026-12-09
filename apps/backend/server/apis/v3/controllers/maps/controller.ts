@@ -12,10 +12,7 @@ class MapsController {
   }
 
   async getMapByName(req: Request, res: Response) {
-    const mapConfig = await MapService.getMapByName(
-      req.params.mapName,
-      req.user
-    );
+    const mapConfig = await MapService.getMapByName(req.params.mapName);
 
     res.status(HttpStatusCodes.OK).json(mapConfig);
   }
