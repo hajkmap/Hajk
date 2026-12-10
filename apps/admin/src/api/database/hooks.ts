@@ -1,24 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "react-toastify";
-import { useTranslation } from "react-i18next";
 import {
   getDatabaseStatus,
-  checkDatabaseTools,
   exportDatabase,
-  importDatabase,
+  downloadDatabaseExport,
+  deleteDatabaseExport,
 } from "./requests";
 
 export const useDatabaseStatus = () => {
   return useQuery({
     queryKey: ["database-status"],
     queryFn: getDatabaseStatus,
-  });
-};
-
-export const useDatabaseTools = () => {
-  return useQuery({
-    queryKey: ["database-tools"],
-    queryFn: checkDatabaseTools,
   });
 };
 
@@ -33,24 +24,17 @@ export const useExportDatabase = () => {
   });
 };
 
-export const useImportDatabase = () => {
+export const useDownloadDatabaseExport = () => {
+  return useMutation({ mutationFn: downloadDatabaseExport });
+};
+
+export const useDeleteDatabaseExport = () => {
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
 
   return useMutation({
-    mutationFn: importDatabase,
-    onSuccess: (data) => {
+    mutationFn: deleteDatabaseExport,
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["database-status"] });
-
-      if (data.requiresLogout) {
-        toast.info(t("database.import.reloadToast"), {
-          autoClose: 7000,
-        });
-
-        setTimeout(() => {
-          window.location.reload();
-        }, 2000);
-      }
     },
   });
 };

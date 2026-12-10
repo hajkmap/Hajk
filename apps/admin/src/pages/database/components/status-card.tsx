@@ -6,6 +6,7 @@ import {
   Chip,
   Alert,
   CircularProgress,
+  Tooltip,
 } from "@mui/material";
 import {
   CheckCircle as CheckCircleIcon,
@@ -66,43 +67,33 @@ export default function DatabaseStatusCard() {
             {t("database.status.postgresqlTools")}
           </Typography>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            {tools && (
-              <>
-                <Chip
-                  icon={
-                    tools.pg_dump.available ? (
-                      <CheckCircleIcon />
-                    ) : (
-                      <ErrorIcon />
-                    )
-                  }
-                  label={`pg_dump ${tools.pg_dump.available ? "✓" : "✗"}`}
-                  color={tools.pg_dump.available ? "success" : "error"}
-                  size="small"
-                />
-                <Chip
-                  icon={
-                    tools.pg_restore.available ? (
-                      <CheckCircleIcon />
-                    ) : (
-                      <ErrorIcon />
-                    )
-                  }
-                  label={`pg_restore ${tools.pg_restore.available ? "✓" : "✗"}`}
-                  color={tools.pg_restore.available ? "success" : "error"}
-                  size="small"
-                />
-                <Chip
-                  icon={
-                    tools.psql.available ? <CheckCircleIcon /> : <ErrorIcon />
-                  }
-                  label={`psql ${tools.psql.available ? "✓" : "✗"}`}
-                  color={tools.psql.available ? "success" : "error"}
-                  size="small"
-                />
-              </>
-            )}
+            {tools &&
+              (["pg_dump", "psql"] as const).map((name) => (
+                <Tooltip key={name} title={tools[name].version}>
+                  <Chip
+                    icon={
+                      tools[name].available ? (
+                        <CheckCircleIcon />
+                      ) : (
+                        <ErrorIcon />
+                      )
+                    }
+                    label={name}
+                    color={tools[name].available ? "success" : "error"}
+                    size="small"
+                  />
+                </Tooltip>
+              ))}
           </Box>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block", mt: 1 }}
+          >
+            {data?.toolsPathConfigured
+              ? t("database.status.toolsPathConfigured")
+              : t("database.status.toolsPathAuto")}
+          </Typography>
         </Box>
 
         <Box sx={{ mb: 2 }}>

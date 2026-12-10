@@ -19,7 +19,7 @@ export default function DatabasePage() {
             display: "flex",
             flexDirection: { xs: "column", md: "row" },
             gap: 3,
-            alignItems: "stretch",
+            alignItems: "flex-start",
           }}
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>

@@ -1,3 +1,17 @@
+export interface DatabaseTool {
+  available: boolean;
+  path: string;
+  version: string;
+}
+
+export interface DatabaseConnectionInfo {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  schema: string;
+}
+
 export interface DatabaseStatus {
   exports: {
     name: string;
@@ -6,27 +20,19 @@ export interface DatabaseStatus {
     path: string;
   }[];
   tools: {
-    pg_dump: { available: boolean; path: string; version: string };
-    pg_restore: { available: boolean; path: string; version: string };
-    psql: { available: boolean; path: string; version: string };
+    pg_dump: DatabaseTool;
+    psql: DatabaseTool;
   };
+  toolsPathConfigured: boolean;
+  connection: DatabaseConnectionInfo | null;
   exportDir: string;
-  importDir: string;
 }
 
 export interface DatabaseExportRequest {
-  format?: "sql" | "custom" | "tar" | "directory";
   includeData?: boolean;
   schemaOnly?: boolean;
   dataOnly?: boolean;
   compress?: boolean;
-}
-
-export interface DatabaseImportRequest {
-  file: string;
-  fileName: string;
-  format?: "sql" | "custom" | "tar" | "directory";
-  clean?: boolean;
 }
 
 export interface DatabaseExportResponse {
@@ -36,24 +42,5 @@ export interface DatabaseExportResponse {
   filePath: string;
   size: number;
   format: string;
-  message: string;
-}
-
-export interface DatabaseImportResponse {
-  [x: string]: unknown;
-  success: boolean;
-  importId: string;
-  fileName: string;
-  format: string;
-  message: string;
-}
-
-export interface DatabaseToolsResponse {
-  success: boolean;
-  tools: {
-    pg_dump: { available: boolean; path: string; version: string };
-    pg_restore: { available: boolean; path: string; version: string };
-    psql: { available: boolean; path: string; version: string };
-  };
   message: string;
 }

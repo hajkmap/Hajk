@@ -1,296 +1,102 @@
 # Database Module
 
-The database module provides comprehensive database backup and restore functionality through a REST API. It supports both export and import operations using PostgreSQL's native tools.
+Covers moving Hajk's configuration between environments, e.g. from acceptance test to production:
 
-## Features
+- **Export (requirement D2)**: admins export the Hajk schema as a readable SQL file using `pg_dump`, then download it from Admin.
+- **Import (requirement D3)**: not done through the API. Admin shows a guide with the `pg_dump`, `createdb` and `psql` commands to run in a terminal, built from the options the admin picks.
 
-- **Database Export**: Create backups in multiple formats (SQL, custom, tar, directory)
-- **Database Import**: Restore from various backup formats
-- **Tool Detection**: Automatic detection of PostgreSQL client tools
-- **Version Support**: Dynamically detects installed PostgreSQL client version (12+)
-- **Cross-Platform**: Works on Windows, macOS, and Linux
+Configuration that still lives in the JSON files in `App_Data` must first be moved to the database with `prisma/seed.js`. After that, this module moves it between databases.
 
 ## API Endpoints
 
-- `GET /api/v3/database/status` - Get current database status and available exports
-- `GET /api/v3/database/tools` - Check PostgreSQL tool availability
-- `POST /api/v3/database/export` - Export database
-- `POST /api/v3/database/import` - Import database
-- `GET /api/v3/database/health` - Health check for tool availability
+All endpoints require admin rights.
+
+- `GET /api/v3/database/status` - Tool availability, available exports and the connection details (without password) used by the guide
+- `POST /api/v3/database/export` - Export the Hajk schema as SQL
+- `GET /api/v3/database/exports/:fileName` - Download an export
+- `DELETE /api/v3/database/exports/:fileName` - Delete an export
+- `GET /api/v3/database/health` - Health check, `503` if `pg_dump` is missing
 
 ## Requirements
 
-### PostgreSQL Client Tools
+The backend only runs `pg_dump`. `psql` is detected and reported for information, since the import guide is often run on the same server.
 
-The database module requires PostgreSQL client tools to be installed:
+PostgreSQL 12 or newer. The client tools should have the same or a newer major version than the server.
 
-- **pg_dump** - For database exports
-- **pg_restore** - For restoring custom/tar/directory formats
-- **psql** - For SQL imports and database management
+### Tool Detection
 
-### Supported PostgreSQL Versions
-
-PostgreSQL 12 or newer. The controller automatically detects the installed client tool versions (e.g., `pg_dump`, `pg_restore`, `psql`) at runtime and works with whatever is available, as long as they are compatible with your server.
-
-### How Tool Detection Works
-
-The controller locates PostgreSQL client tools using a two-step strategy per platform:
-
-1. Hardcoded common install paths (searched in descending version order)
-2. Fallback to your system `PATH`
-
-Platform-specific details:
-
-- Windows
-  - Scans `C:\Program Files\PostgreSQL\<version>\bin` and `C:\Program Files (x86)\PostgreSQL\<version>\bin`
-  - If not found, attempts to invoke `pg_dump`, `pg_restore`, and `psql` from the current `PATH`
-
-- macOS
-  - Scans Homebrew locations like `/opt/homebrew/opt/postgresql`, `/usr/local/opt/postgresql`, and corresponding Cellar directories
-  - Also checks common binary directories: `/opt/homebrew/bin`, `/usr/local/bin`
-  - If not found, falls back to the current `PATH`
-
-- Linux
-  - Scans typical distro locations like `/usr/lib/postgresql/<version>/bin` and `/opt/postgresql/<version>/bin`
-  - Also checks common binary directories: `/usr/bin`, `/usr/local/bin`
-  - If not found, falls back to the current `PATH`
-
-This makes the module resilient across different installation methods (package managers, official installers, Docker images) without requiring you to set explicit paths.
-
-## Installation
-
-### Windows
-
-PostgreSQL client tools are typically installed with PostgreSQL server:
-
-```bash
-# Download and install PostgreSQL from https://www.postgresql.org/download/windows/
-# Tools will typically be available in: C:\Program Files\PostgreSQL\<version>\bin\
-```
-
-### macOS
-
-Using Homebrew:
-
-```bash
-# Install PostgreSQL client tools
-brew install postgresql
-
-# Or install only client tools
-brew install libpq
-```
-
-### Linux (Ubuntu/Debian)
-
-```bash
-# Install PostgreSQL client tools
-sudo apt-get update
-sudo apt-get install postgresql-client
-
-# Or install a specific version (examples)
-sudo apt-get install postgresql-client-15
-sudo apt-get install postgresql-client-14
-```
-
-### Docker Deployment
-
-**Important**: The official PostgreSQL Docker image does not include client tools (`pg_dump`, `pg_restore`, `psql`). You have several options:
-
-#### Option 1: Use PostgreSQL Client Image
-
-```dockerfile
-FROM postgres:alpine
-
-# Install client tools
-RUN apk add --no-cache postgresql-client
-
-# Your application code...
-```
-
-#### Option 2: Multi-stage Build
-
-```dockerfile
-FROM postgres:alpine AS postgres-tools
-RUN apk add --no-cache postgresql-client
-
-FROM node:18-alpine
-COPY --from=postgres-tools /usr/bin/pg_dump /usr/bin/pg_dump
-COPY --from=postgres-tools /usr/bin/pg_restore /usr/bin/pg_restore
-COPY --from=postgres-tools /usr/bin/psql /usr/bin/psql
-
-# Your application code...
-```
-
-#### Option 3: Use Separate Container
-
-```yaml
-# docker-compose.yml
-version: "3.8"
-services:
-  app:
-    image: your-app-image
-    environment:
-      - PG_CONNECTION_STRING=postgresql://user:pass@db:5432/database
-    depends_on:
-      - db
-      - postgres-client
-
-  db:
-    image: postgres:latest
-    environment:
-      POSTGRES_DB: database
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: pass
-
-  postgres-client:
-    image: postgres:alpine
-    command: tail -f /dev/null
-    volumes:
-      - /usr/bin/pg_dump:/app/pg_dump
-      - /usr/bin/pg_restore:/app/pg_restore
-      - /usr/bin/psql:/app/psql
-```
-
-## Configuration
-
-Set the database connection string in your environment:
+If `PG_TOOLS_PATH` is set in `.env`, only that directory is used:
 
 ```bash
 # .env
-PG_CONNECTION_STRING=postgresql://username:password@localhost:5432/database_name
+PG_TOOLS_PATH="C:/Program Files/PostgreSQL/17/bin"
+PG_TOOLS_PATH="/usr/lib/postgresql/17/bin"
 ```
 
-## Usage Examples
+The value must be an absolute path to an existing directory, otherwise the tools are reported as missing and a warning is logged.
 
-### Export Database
+If `PG_TOOLS_PATH` is not set, the controller searches:
+
+- Windows: `C:\Program Files\PostgreSQL\<version>\bin` and `C:\Program Files (x86)\PostgreSQL\<version>\bin`
+- macOS: Homebrew locations (`/opt/homebrew/opt/postgresql`, `/usr/local/opt/postgresql`, Cellar directories), `/opt/homebrew/bin`, `/usr/local/bin`
+- Linux: `/usr/lib/postgresql/<version>/bin`, `/opt/postgresql/<version>/bin`, `/usr/bin`, `/usr/local/bin`
+- Finally the system `PATH`
+
+### Installing the Client Tools
 
 ```bash
-# Export as SQL (human-readable)
+# Windows: included in the installer from https://www.postgresql.org/download/windows/
+# macOS
+brew install libpq
+# Ubuntu/Debian
+sudo apt-get install postgresql-client
+# Alpine (Docker)
+apk add --no-cache postgresql-client
+```
+
+## Export Options
+
+The export is always plain SQL (`.sql`).
+
+| Option        | pg_dump flag    | Description                                  |
+| ------------- | --------------- | -------------------------------------------- |
+| `includeData` | (none)          | Schema and data (default)                    |
+| `schemaOnly`  | `--schema-only` | Only the structure                           |
+| `dataOnly`    | `--data-only`   | Only table contents                          |
+| `compress`    | `--compress=9`  | Gzip the whole file, which becomes `.sql.gz` |
+
+These flags are always used:
+
+- `--schema=<schema>`: only the schema from `?schema=` in `PG_CONNECTION_STRING` (default `public`), so other schemas in the same database are left out.
+- `--column-inserts`: one `INSERT INTO "Map" ("id", "name", ...) VALUES (...)` per row, which is easier to read and review than `COPY` blocks.
+- `--no-owner` and `--no-privileges`: the file can be loaded by another database user.
+
+The schema name is part of the file, so the target environment must use the same schema name. Both environments must also run the same Hajk version, since the file contains the tables from that version's migrations.
+
+```bash
 curl -X POST http://localhost:3002/api/v3/database/export \
   -H "Content-Type: application/json" \
-  -d '{
-    "format": "sql",
-    "includeData": true,
-    "compress": false
-  }'
-
-# Export as custom format (binary, smaller)
-curl -X POST http://localhost:3002/api/v3/database/export \
-  -H "Content-Type: application/json" \
-  -d '{
-    "format": "custom",
-    "includeData": true,
-    "compress": true
-  }'
+  -d '{ "includeData": true, "compress": false }'
 ```
 
-### Import Database
+## Importing
+
+Run in a terminal, with your own connection details:
 
 ```bash
-# Import SQL file
-curl -X POST http://localhost:3002/api/v3/database/import \
-  -H "Content-Type: application/json" \
-  -d '{
-    "file": "base64-encoded-file-content",
-    "fileName": "backup.sql",
-    "format": "sql",
-    "clean": false
-  }'
+# Back up the target first, if it already exists
+pg_dump -h localhost -p 5432 -U postgres -d hajk --schema=production --format=plain --no-owner --no-privileges --clean --if-exists --file hajk-before-import.sql
 
-# Import with clean (drop existing objects)
-curl -X POST http://localhost:3002/api/v3/database/import \
-  -H "Content-Type: application/json" \
-  -d '{
-    "file": "base64-encoded-file-content",
-    "fileName": "backup.dump",
-    "format": "custom",
-    "clean": true
-  }'
+createdb -h localhost -p 5432 -U postgres hajk   # only if the database is missing
+psql -h localhost -p 5432 -U postgres -d hajk -v ON_ERROR_STOP=1 --single-transaction --file hajk-backup.sql
+
+# Compressed export
+gunzip -c hajk-backup.sql.gz | psql -h localhost -p 5432 -U postgres -d hajk -v ON_ERROR_STOP=1 --single-transaction
 ```
 
-### Check Tool Availability
+To replace existing tables, export with `--clean --if-exists` (the "Replace existing objects" option in the guide). This also replaces the `Feedback` table, so feedback already in the target is lost. Take the backup first.
 
-```bash
-# Check if PostgreSQL tools are available (detailed)
-curl http://localhost:3002/api/v3/database/tools
+## Security
 
-# Response:
-{
-  "success": true,
-  "tools": {
-    "pg_dump": {
-      "available": true,
-      "path": "/usr/bin/pg_dump",
-      "version": "pg_dump (PostgreSQL) <version>"
-    },
-    "pg_restore": {
-      "available": true,
-      "path": "/usr/bin/pg_restore",
-      "version": "pg_restore (PostgreSQL) <version>"
-    },
-    "psql": {
-      "available": true,
-      "path": "/usr/bin/psql",
-      "version": "psql (PostgreSQL) <version>"
-    }
-  }
-}
-
-# Health check (simple status)
-curl http://localhost:3002/api/v3/database/health
-
-# Response (healthy):
-{
-  "status": "healthy",
-  "timestamp": "2025-01-08T10:30:00.000Z",
-  "tools": {
-    "pg_dump": true,
-    "pg_restore": true,
-    "psql": true
-  },
-  "message": "All PostgreSQL tools are available"
-}
-
-# Response (unhealthy):
-{
-  "status": "unhealthy",
-  "timestamp": "2025-01-08T10:30:00.000Z",
-  "tools": {
-    "pg_dump": false,
-    "pg_restore": true,
-    "psql": true
-  },
-  "message": "Some PostgreSQL tools are missing",
-  "details": {
-    "missing": ["pg_dump"]
-  }
-}
-```
-
-## Export Formats
-
-| Format        | Extension | Description                 | Use Case                                |
-| ------------- | --------- | --------------------------- | --------------------------------------- |
-| **SQL**       | `.sql`    | Human-readable plain text   | Development, debugging, version control |
-| **Custom**    | `.dump`   | Binary format, compressed   | Production backups, efficient storage   |
-| **Tar**       | `.tar`    | Compressed tar archive      | Archival, long-term storage             |
-| **Directory** | (folder)  | Multiple files in directory | Selective restore, large databases      |
-
-## Import Options
-
-| Option          | Description                         | When to Use                              |
-| --------------- | ----------------------------------- | ---------------------------------------- |
-| **Clean**       | Drop existing objects before import | Fresh installation, complete replacement |
-| **Schema Only** | Import only structure (no data)     | Setting up new environment               |
-| **Data Only**   | Import only data (no structure)     | Data migration between existing schemas  |
-
-## Troubleshooting
-
-### Tools Not Found
-
-If you get "pg_dump not available" errors:
-
-1. **Check installation**: Verify PostgreSQL client tools are installed
-2. **Check PATH**: Ensure tools are in your system PATH
-3. **Check permissions**: Ensure the application can execute the tools
-4. **Docker users**: See Docker deployment section above
+- `PG_TOOLS_PATH` is only read from the server environment and can't be changed through the API. Anyone who can edit `.env` can already change `PG_CONNECTION_STRING`, so it doesn't add any new risk.
+- The commands run without a shell, and the database password is passed in `PGPASSWORD` instead of on the command line, so it isn't visible in the process list or the logs.

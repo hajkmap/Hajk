@@ -2,10 +2,7 @@ import { getApiClient, InternalApiError } from "../../lib/internal-api-client";
 import {
   DatabaseStatus,
   DatabaseExportRequest,
-  DatabaseImportRequest,
   DatabaseExportResponse,
-  DatabaseImportResponse,
-  DatabaseToolsResponse,
 } from "./types";
 
 export const getDatabaseStatus = async (): Promise<DatabaseStatus> => {
@@ -30,25 +27,32 @@ export const getDatabaseStatus = async (): Promise<DatabaseStatus> => {
   }
 };
 
-export const checkDatabaseTools = async (): Promise<DatabaseToolsResponse> => {
+export const downloadDatabaseExport = async (fileName: string) => {
   const internalApiClient = getApiClient();
   try {
-    const response = await internalApiClient.get<DatabaseToolsResponse>(
-      "/database/tools"
+    const response = await internalApiClient.get<Blob>(
+      `/database/exports/${encodeURIComponent(fileName)}`,
+      { responseType: "blob" }
     );
-    if (!response.data) {
-      throw new Error("No database tools data found");
-    }
-    return response.data;
-  } catch (error) {
-    const axiosError = error as InternalApiError;
-    if (axiosError.response) {
-      throw new Error(
-        `Failed to check database tools. ErrorId: ${axiosError.response.data.errorId}.`
-      );
-    } else {
-      throw new Error("Failed to check database tools");
-    }
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    throw new Error("Failed to download export");
+  }
+};
+
+export const deleteDatabaseExport = async (fileName: string) => {
+  const internalApiClient = getApiClient();
+  try {
+    await internalApiClient.delete(
+      `/database/exports/${encodeURIComponent(fileName)}`
+    );
+  } catch {
+    throw new Error("Failed to delete export");
   }
 };
 
@@ -73,30 +77,6 @@ export const exportDatabase = async (
       );
     } else {
       throw new Error("Failed to export database");
-    }
-  }
-};
-
-export const importDatabase = async (
-  importData: DatabaseImportRequest
-): Promise<DatabaseImportResponse> => {
-  const internalApiClient = getApiClient();
-  try {
-    const response = await internalApiClient.post<DatabaseImportResponse>(
-      "/database/import",
-      importData
-    );
-    if (!response.data) {
-      throw new Error("No import response data found");
-    }
-    return response.data;
-  } catch (error) {
-    const axiosError = error as InternalApiError;
-    if (axiosError.response) {
-      const errorCode = axiosError.response.data?.error ?? "GENERIC";
-      throw new Error(errorCode);
-    } else {
-      throw new Error("GENERIC");
     }
   }
 };

@@ -26,25 +26,32 @@ import {
 } from "../../../api/database/hooks";
 
 interface ExportOptions {
-  format: "sql" | "custom" | "tar" | "directory";
   includeData: boolean;
   schemaOnly: boolean;
   dataOnly: boolean;
   compress: boolean;
 }
 
+type ContentOption = "includeData" | "schemaOnly" | "dataOnly";
+
+const CONTENT_OPTIONS: ContentOption[] = [
+  "includeData",
+  "schemaOnly",
+  "dataOnly",
+];
+
 export default function DatabaseExportCard() {
   const { t } = useTranslation();
   const [options, setOptions] = useState<ExportOptions>({
-    format: "custom",
     includeData: true,
     schemaOnly: false,
     dataOnly: false,
-    compress: true,
+    compress: false,
   });
 
   const exportMutation = useExportDatabase();
-  const { isLoading: statusLoading } = useDatabaseStatus();
+  const { data, isLoading: statusLoading } = useDatabaseStatus();
+  const pgDumpMissing = data ? !data.tools.pg_dump.available : false;
 
   const handleExport = () => {
     exportMutation.mutate(options, {
@@ -58,13 +65,14 @@ export default function DatabaseExportCard() {
     });
   };
 
-  const handleOptionChange = (
-    key: keyof ExportOptions,
-    value: boolean | string,
-  ) => {
+  // The content options are mutually exclusive, turning one on turns the others off
+  const handleContentChange = (key: ContentOption, checked: boolean) => {
     setOptions((prev) => ({
       ...prev,
-      [key]: value,
+      ...(checked
+        ? { includeData: false, schemaOnly: false, dataOnly: false }
+        : {}),
+      [key]: checked,
     }));
   };
 
@@ -103,22 +111,9 @@ export default function DatabaseExportCard() {
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <FormControl fullWidth>
             <InputLabel>{t("database.export.format")}</InputLabel>
-            <Select
-              value={options.format}
-              onChange={(e) => handleOptionChange("format", e.target.value)}
-              label={t("database.export.format")}
-            >
+            <Select value="sql" label={t("database.export.format")}>
               <MenuItem value="sql">
                 {t("database.export.formats.sql")}
-              </MenuItem>
-              <MenuItem value="custom">
-                {t("database.export.formats.custom")}
-              </MenuItem>
-              <MenuItem value="tar">
-                {t("database.export.formats.tar")}
-              </MenuItem>
-              <MenuItem value="directory">
-                {t("database.export.formats.directory")}
               </MenuItem>
             </Select>
             <Typography
@@ -126,84 +121,30 @@ export default function DatabaseExportCard() {
               color="text.secondary"
               sx={{ mt: 1, display: "block" }}
             >
-              {t(`database.export.formats.${options.format}.desc`)}
+              {t("database.export.formats.sql.desc")}
             </Typography>
           </FormControl>
 
-          <Box>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.includeData}
-                  onChange={(e) => {
-                    handleOptionChange("includeData", e.target.checked);
-                    if (e.target.checked) {
-                      handleOptionChange("schemaOnly", false);
-                      handleOptionChange("dataOnly", false);
-                    }
-                  }}
-                />
-              }
-              label={t("database.export.includeData")}
-            />
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block" }}
-            >
-              {t("database.export.includeData.desc")}
-            </Typography>
-          </Box>
-
-          <Box>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.schemaOnly}
-                  onChange={(e) => {
-                    handleOptionChange("schemaOnly", e.target.checked);
-                    if (e.target.checked) {
-                      handleOptionChange("includeData", false);
-                      handleOptionChange("dataOnly", false);
-                    }
-                  }}
-                />
-              }
-              label={t("database.export.schemaOnly")}
-            />
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block" }}
-            >
-              {t("database.export.schemaOnly.desc")}
-            </Typography>
-          </Box>
-
-          <Box>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.dataOnly}
-                  onChange={(e) => {
-                    handleOptionChange("dataOnly", e.target.checked);
-                    if (e.target.checked) {
-                      handleOptionChange("includeData", false);
-                      handleOptionChange("schemaOnly", false);
-                    }
-                  }}
-                />
-              }
-              label={t("database.export.dataOnly")}
-            />
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block" }}
-            >
-              {t("database.export.dataOnly.desc")}
-            </Typography>
-          </Box>
+          {CONTENT_OPTIONS.map((key) => (
+            <Box key={key}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options[key]}
+                    onChange={(e) => handleContentChange(key, e.target.checked)}
+                  />
+                }
+                label={t(`database.export.${key}`)}
+              />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block" }}
+              >
+                {t(`database.export.${key}.desc`)}
+              </Typography>
+            </Box>
+          ))}
 
           <Box>
             <FormControlLabel
@@ -211,7 +152,10 @@ export default function DatabaseExportCard() {
                 <Switch
                   checked={options.compress}
                   onChange={(e) =>
-                    handleOptionChange("compress", e.target.checked)
+                    setOptions((prev) => ({
+                      ...prev,
+                      compress: e.target.checked,
+                    }))
                   }
                 />
               }
@@ -226,6 +170,14 @@ export default function DatabaseExportCard() {
             </Typography>
           </Box>
         </Box>
+
+        {pgDumpMissing && (
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            <Typography variant="body2">
+              {t("database.export.pgDumpMissing")}
+            </Typography>
+          </Alert>
+        )}
 
         {exportMutation.isError && (
           <Alert severity="error" sx={{ mt: 2 }}>
@@ -251,7 +203,7 @@ export default function DatabaseExportCard() {
             )
           }
           onClick={handleExport}
-          disabled={exportMutation.isPending}
+          disabled={exportMutation.isPending || pgDumpMissing}
           fullWidth
         >
           {exportMutation.isPending

@@ -8,88 +8,52 @@ import { assertSafeSegment, resolvePathUnder } from "../../utils/safe-path.ts";
 
 const logger = log4js.getLogger("database.controller");
 
+const TOOL_NAMES = ["pg_dump", "psql"] as const;
+type ToolName = (typeof TOOL_NAMES)[number];
+
+interface ToolInfo {
+  available: boolean;
+  path: string;
+  version: string;
+}
+
+type Tools = Record<ToolName, ToolInfo>;
+
 interface DatabaseExportRequest {
-  format?: "sql" | "custom" | "tar" | "directory";
   includeData?: boolean;
   schemaOnly?: boolean;
   dataOnly?: boolean;
   compress?: boolean;
 }
 
-interface DatabaseImportRequest {
-  file: string;
-  fileName: string;
-  format?: "sql" | "custom" | "tar" | "directory";
-  clean?: boolean;
-}
-
 export class DatabaseController {
   private exportDir = path.join(process.cwd(), "exports");
-  private importDir = path.join(process.cwd(), "imports");
 
   constructor() {
     if (!fs.existsSync(this.exportDir)) {
       fs.mkdirSync(this.exportDir, { recursive: true });
     }
-    if (!fs.existsSync(this.importDir)) {
-      fs.mkdirSync(this.importDir, { recursive: true });
-    }
   }
 
   /**
-   * Check if PostgreSQL tools are available on the system
-   */
-  async checkTools(req: Request, res: Response): Promise<void> {
-    try {
-      const tools = await this.detectPostgreSQLTools();
-      res.json({
-        success: true,
-        tools,
-        message: "PostgreSQL tools detection completed",
-      });
-    } catch (error) {
-      logger.error("Error checking PostgreSQL tools:", error);
-      res.status(500).json({
-        success: false,
-        error: "Failed to check PostgreSQL tools",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }
-
-  /**
-   * Health check endpoint for tool availability
-   * Returns a simple status indicating if all required tools are available
+   * Health check endpoint for tool availability.
+   * Only pg_dump is required by the backend, psql is reported for information.
    */
   async healthCheck(req: Request, res: Response): Promise<void> {
     try {
       const tools = await this.detectPostgreSQLTools();
-      const allToolsAvailable =
-        tools.pg_dump.available &&
-        tools.pg_restore.available &&
-        tools.psql.available;
+      const healthy = tools.pg_dump.available;
 
-      const status = allToolsAvailable ? "healthy" : "unhealthy";
-      const statusCode = allToolsAvailable ? 200 : 503;
-
-      res.status(statusCode).json({
-        status,
+      res.status(healthy ? 200 : 503).json({
+        status: healthy ? "healthy" : "unhealthy",
         timestamp: new Date().toISOString(),
         tools: {
           pg_dump: tools.pg_dump.available,
-          pg_restore: tools.pg_restore.available,
           psql: tools.psql.available,
         },
-        message: allToolsAvailable
-          ? "All PostgreSQL tools are available"
-          : "Some PostgreSQL tools are missing",
-        details: allToolsAvailable
-          ? undefined
-          : {
-              missing: Object.entries(tools)
-                .filter(([, tool]) => !tool.available)
-                .map(([name]) => name),
-            },
+        message: healthy
+          ? "pg_dump is available"
+          : "pg_dump is missing, database export will not work",
       });
     } catch (error) {
       logger.error("Error in health check:", error);
@@ -103,7 +67,8 @@ export class DatabaseController {
   }
 
   /**
-   * Get current database status and available exports
+   * Get tool availability, available exports and the (password-less)
+   * connection details that the admin UI uses to build the terminal guide.
    */
   async getStatus(req: Request, res: Response): Promise<void> {
     try {
@@ -115,8 +80,9 @@ export class DatabaseController {
         status: {
           exports,
           tools,
+          toolsPathConfigured: Boolean(process.env.PG_TOOLS_PATH),
+          connection: this.getConnectionInfo(process.env.PG_CONNECTION_STRING),
           exportDir: this.exportDir,
-          importDir: this.importDir,
         },
       });
     } catch (error) {
@@ -130,34 +96,22 @@ export class DatabaseController {
   }
 
   /**
-   * Export database using pg_dump
+   * Export database as plain SQL using pg_dump
    */
   async exportDatabase(req: Request, res: Response): Promise<void> {
     try {
       const {
-        format = "custom",
         includeData = true,
         schemaOnly = false,
         dataOnly = false,
-        compress = true,
-      }: DatabaseExportRequest = req.body;
-
-      // Validate format
-      const validFormats = ["sql", "custom", "tar", "directory"];
-      if (!validFormats.includes(format)) {
-        res.status(400).json({
-          success: false,
-          error: "Invalid format. Must be one of: sql, custom, tar, directory",
-        });
-        return;
-      }
+        compress = false,
+      }: DatabaseExportRequest = req.body ?? {};
 
       const tools = await this.detectPostgreSQLTools();
       if (!tools.pg_dump.available) {
         res.status(400).json({
           success: false,
           error: "pg_dump not available on this system",
-          tools,
         });
         return;
       }
@@ -173,25 +127,13 @@ export class DatabaseController {
 
       const exportId = randomUUID();
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-
-      // Add appropriate file extension based on format
-      let fileExtension = "";
-      if (format === "custom") {
-        fileExtension = ".dump";
-      } else if (format === "tar") {
-        fileExtension = ".tar";
-      } else if (format === "directory") {
-        fileExtension = "";
-      } else if (format === "sql") {
-        fileExtension = ".sql";
-      }
-
+      const fileExtension = compress ? ".sql.gz" : ".sql";
       const fileName = `hajk-export-${timestamp}-${exportId}${fileExtension}`;
       const filePath = path.join(this.exportDir, fileName);
 
-      // Build pg_dump command
-      const args = this.buildPgDumpArgs(connectionString, filePath, {
-        format,
+      const { dbname, env } = this.toPgConnection(connectionString);
+      const schema = this.getConnectionInfo(connectionString)?.schema ?? "public";
+      const args = this.buildPgDumpArgs(dbname, schema, filePath, {
         includeData,
         schemaOnly,
         dataOnly,
@@ -199,12 +141,12 @@ export class DatabaseController {
       });
 
       logger.info(
-        `Starting database export with command: ${tools.pg_dump.path} ${args.join(" ")}`
+        `Database export to ${fileName} started by ${this.userOf(res)}`
       );
-      logger.info(`Connection string: ${connectionString}`);
-      logger.info(`Output file: ${filePath}`);
 
-      const result = await this.executeCommand(tools.pg_dump.path, args);
+      const result = await this.executeCommand(tools.pg_dump.path, args, {
+        env,
+      });
 
       if (result.success) {
         const fileStats = fs.statSync(filePath);
@@ -214,7 +156,7 @@ export class DatabaseController {
           fileName,
           filePath,
           size: fileStats.size,
-          format,
+          format: "sql",
           message: "Database exported successfully",
         });
       } else {
@@ -235,336 +177,82 @@ export class DatabaseController {
   }
 
   /**
-   * Import database using pg_restore or psql
+   * Download an export file
    */
-  async importDatabase(req: Request, res: Response): Promise<void> {
-    try {
-      const {
-        file,
-        fileName,
-        format = "custom",
-        clean = false,
-      }: DatabaseImportRequest = req.body;
-
-      if (!file || !fileName) {
-        res.status(400).json({
-          success: false,
-          error: "File content and filename are required",
-        });
-        return;
-      }
-
-      // The file name becomes part of the path that the upload is saved to,
-      // so it must not be able to point outside the imports folder.
-      try {
-        assertSafeSegment(fileName);
-      } catch {
-        res.status(400).json({ success: false, error: "Invalid file name" });
-        return;
-      }
-
-      const tools = await this.detectPostgreSQLTools();
-      const connectionString = process.env.PG_CONNECTION_STRING;
-
-      if (!connectionString) {
-        res.status(500).json({
-          success: false,
-          error: "Database connection string not configured",
-        });
-        return;
-      }
-
-      // Prepare database according to existence/clean rules
-      try {
-        await this.prepareDatabaseForImport(connectionString, tools);
-      } catch (dbErr) {
-        logger.error("Failed preparing database for import:", dbErr);
-        res.status(500).json({
-          success: false,
-          error:
-            "Failed to prepare database for import (existence/clean). See logs.",
-          details: dbErr instanceof Error ? dbErr.message : String(dbErr),
-        });
-        return;
-      }
-
-      // Save uploaded file
-      const fileBuffer = Buffer.from(file, "base64");
-      const importId = randomUUID();
-      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-      const importFileName = `hajk-import-${timestamp}-${importId}-${fileName}`;
-      const filePath = resolvePathUnder(this.importDir, importFileName);
-
-      fs.writeFileSync(filePath, fileBuffer);
-
-      // Determine which tool to use
-      const isSQL = format === "sql" || fileName.endsWith(".sql");
-      const tool = isSQL ? tools.psql : tools.pg_restore;
-
-      if (!tool.available) {
-        res.status(400).json({
-          success: false,
-          error: `${isSQL ? "psql" : "pg_restore"} not available on this system`,
-          tools,
-        });
-        return;
-      }
-
-      let args: string[] = [];
-      if (isSQL) {
-        args = this.buildPsqlArgs(connectionString, filePath);
-      } else {
-        // For pg_restore, decide if the archive contains CREATE DATABASE; if so and clean=true, use --create and connect to maintenance DB
-        let effectiveConnection = connectionString;
-        let createDbFromArchive = false;
-        if (clean) {
-          try {
-            createDbFromArchive = await this.archiveHasCreateDatabase(
-              tools.pg_restore.path,
-              filePath
-            );
-          } catch (e) {
-            logger.warn(
-              "Failed to inspect archive contents via pg_restore -l:",
-              e
-            );
-          }
-        }
-
-        if (clean && createDbFromArchive) {
-          // Connect to maintenance DB so --create can recreate target DB
-          effectiveConnection = this.getConnectionStringWithDatabase(
-            connectionString,
-            "postgres"
-          );
-        }
-
-        args = this.buildPgRestoreArgs(effectiveConnection, filePath, {
-          clean,
-          format,
-          ifExists: clean,
-          create: clean && createDbFromArchive,
-          singleTransaction: true,
-          noOwner: true,
-          noPrivileges: true,
-          exitOnError: true,
-        });
-      }
-
-      logger.info(
-        `Starting database import with command: ${tool.path} ${args.join(" ")}`
-      );
-
-      const result = await this.executeCommand(tool.path, args);
-
-      try {
-        fs.unlinkSync(filePath);
-      } catch (cleanupError) {
-        logger.warn("Failed to clean up import file:", cleanupError);
-      }
-
-      if (result.success) {
-        res.json({
-          success: true,
-          importId,
-          fileName,
-          format,
-          message: "Database imported successfully",
-          requiresLogout: true,
-          logoutReason:
-            "Database has been updated. Please log in again to see the changes.",
-        });
-      } else {
-        // Check if this is a conflict error when clean switch is disabled
-        const isConflictError = !clean && this.isConflictError(result.stderr);
-        const errorCode = isConflictError ? "CONFLICT" : "GENERIC";
-
-        res.status(500).json({
-          success: false,
-          error: errorCode,
-          details: result.error,
-          stderr: result.stderr,
-        });
-      }
-    } catch (error) {
-      logger.error("Error importing database:", error);
-      res.status(500).json({
-        success: false,
-        error: "Failed to import database",
-        details: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }
-
-  /**
-   * Check if the error indicates a conflict with existing objects
-   */
-  private isConflictError(stderr: string): boolean {
-    if (!stderr) return false;
-    const conflictPatterns = [
-      /already exists/i,
-      /finns redan/i,
-      /duplicate/i,
-      /already present/i,
-      /constraint.*already exists/i,
-      /relation.*already exists/i,
-      /schema.*already exists/i,
-    ];
-    return conflictPatterns.some((pattern) => pattern.test(stderr));
-  }
-
-  /**
-   * Prepare database before import based on rules:
-   * - If DB does not exist: create it
-   * - If DB exists: do nothing here (cleaning handled by restore/sql)
-   */
-  private async prepareDatabaseForImport(
-    connectionString: string,
-    tools: { psql: { available: boolean; path: string } }
-  ): Promise<void> {
-    if (!tools.psql.available) {
-      throw new Error("psql not available to manage database before import");
-    }
-
-    const dbName = this.getDatabaseName(connectionString);
-    if (!dbName) {
-      throw new Error(
-        "Could not parse database name from PG_CONNECTION_STRING"
-      );
-    }
-
-    const postgresConn = this.getConnectionStringWithDatabase(
-      connectionString,
-      "postgres"
-    );
-
-    const exists = await this.checkDatabaseExists(
-      tools.psql.path,
-      postgresConn,
-      dbName
-    );
-
-    if (!exists) {
-      await this.createDatabase(tools.psql.path, postgresConn, dbName);
+  async downloadExport(req: Request, res: Response): Promise<void> {
+    const filePath = this.resolveExportPath(req.params.fileName);
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ success: false, error: "Export not found" });
       return;
     }
-    // If DB exists: do not drop/recreate here. Let pg_restore/psql handle cleaning via flags/content
+    logger.info(
+      `Database export ${path.basename(filePath)} downloaded by ${this.userOf(res)}`
+    );
+    res.download(filePath);
   }
 
-  /** Check if database exists via psql */
-  private async checkDatabaseExists(
-    psqlPath: string,
-    postgresConn: string,
-    dbName: string
-  ): Promise<boolean> {
-    const sql = `SELECT 1 FROM pg_database WHERE datname='${dbName.replace(/'/g, "''")}';`;
-    const res = await this.executePsqlSql(psqlPath, postgresConn, sql, [
-      "--tuples-only",
-      "--no-align",
-    ]);
-    if (!res.success) {
-      return false;
+  /**
+   * Delete an export file
+   */
+  async deleteExport(req: Request, res: Response): Promise<void> {
+    const filePath = this.resolveExportPath(req.params.fileName);
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ success: false, error: "Export not found" });
+      return;
     }
-    const normalized = res.stdout.replace(/\s+/g, "");
-    return normalized.includes("1");
+    await fs.promises.unlink(filePath);
+    logger.info(
+      `Database export ${path.basename(filePath)} deleted by ${this.userOf(res)}`
+    );
+    res.json({ success: true });
   }
 
-  /** Create database via psql */
-  private async createDatabase(
-    psqlPath: string,
-    postgresConn: string,
-    dbName: string
-  ): Promise<void> {
-    const sql = `CREATE DATABASE "${dbName.replace(/"/g, '""')}";`;
-    const res = await this.executePsqlSql(psqlPath, postgresConn, sql);
-    if (!res.success) {
-      throw new Error(res.error || res.stderr || "Failed to create database");
-    }
+  private resolveExportPath(fileName: unknown): string {
+    return resolvePathUnder(this.exportDir, assertSafeSegment(fileName));
   }
 
-  /** Execute an SQL statement via psql using a temporary file to avoid shell quoting issues */
-  private async executePsqlSql(
-    psqlPath: string,
-    connectionString: string,
-    sql: string,
-    extraArgs: string[] = []
-  ): Promise<{
-    success: boolean;
-    stdout: string;
-    stderr: string;
-    error?: string;
-  }> {
-    const sqlFilePath = path.join(this.importDir, `psql-${randomUUID()}.sql`);
-    fs.writeFileSync(sqlFilePath, sql, { encoding: "utf8" });
-    const args = [
-      ...extraArgs,
-      "--dbname",
-      this.cleanConnectionString(connectionString),
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-f",
-      sqlFilePath,
-    ];
-    const result = await this.executeCommand(psqlPath, args);
-    try {
-      fs.unlinkSync(sqlFilePath);
-    } catch {
-      // Best-effort cleanup; ignore failures
-    }
-    return result;
+  private userOf(res: Response): string {
+    return (res.locals.authUser as string | undefined) || "unknown user";
   }
 
-  /** Extract database name from connection string */
-  private getDatabaseName(connectionString: string): string | null {
+  /**
+   * Connection details without the password. Used to pre-fill the
+   * terminal commands shown in the admin UI.
+   */
+  private getConnectionInfo(connectionString: string | undefined) {
+    if (!connectionString) return null;
     try {
       const url = new URL(connectionString);
-      const pathname = url.pathname || "";
-      const db = pathname.startsWith("/") ? pathname.slice(1) : pathname;
-      return db || null;
+      return {
+        host: url.hostname,
+        port: url.port || "5432",
+        database: decodeURIComponent(url.pathname.replace(/^\//, "")),
+        user: decodeURIComponent(url.username),
+        // Same default as Prisma when no schema is given
+        schema: url.searchParams.get("schema") || "public",
+      };
     } catch {
       return null;
     }
   }
 
-  /** Replace database name in connection string */
-  private getConnectionStringWithDatabase(
-    connectionString: string,
-    dbName: string
-  ): string {
-    try {
-      const url = new URL(connectionString);
-      url.pathname = `/${dbName}`;
-      return url.toString();
-    } catch {
-      return connectionString;
-    }
-  }
-
   /**
-   * Detect PostgreSQL tools on the system
+   * Detect PostgreSQL tools on the system. If PG_TOOLS_PATH is set, only
+   * that directory is used, otherwise common install paths and PATH are searched.
    */
-  private async detectPostgreSQLTools() {
-    const tools = {
-      pg_dump: { available: false, path: "", version: "" },
-      pg_restore: { available: false, path: "", version: "" },
-      psql: { available: false, path: "", version: "" },
-    };
+  private async detectPostgreSQLTools(): Promise<Tools> {
+    const tools = {} as Tools;
+    const configuredDir = this.getConfiguredToolsDir();
 
-    const toolNames = ["pg_dump", "pg_restore", "psql"];
-
-    for (const toolName of toolNames) {
+    for (const toolName of TOOL_NAMES) {
       try {
-        const result = await this.findExecutable(toolName);
-
-        if (result.found) {
-          tools[toolName as keyof typeof tools] = {
-            available: true,
-            path: result.path,
-            version: result.version,
-          };
-        }
+        tools[toolName] =
+          configuredDir !== undefined
+            ? await this.probeExecutable(configuredDir, toolName)
+            : await this.findExecutable(toolName);
       } catch (err) {
         logger.warn(`Failed to detect ${toolName}:`, err);
+        tools[toolName] = { available: false, path: "", version: "" };
       }
     }
 
@@ -572,50 +260,66 @@ export class DatabaseController {
   }
 
   /**
-   * Find executable in PATH or common locations
+   * Returns the directory from PG_TOOLS_PATH, null if it's set but invalid
+   * (so that nothing is found) and undefined if it's not set at all.
    */
-  private async findExecutable(
-    toolName: string
-  ): Promise<{ found: boolean; path: string; version: string }> {
-    const commonPaths = this.getCommonPostgreSQLPaths();
+  private getConfiguredToolsDir(): string | null | undefined {
+    const dir = process.env.PG_TOOLS_PATH?.trim();
+    if (!dir) return undefined;
 
-    for (const commonPath of commonPaths) {
-      const candidate = path.join(commonPath, toolName);
-      try {
-        const result = await this.executeCommand(candidate, ["--version"], {
-          silent: true,
-        });
-        if (result.success) {
-          return {
-            found: true,
-            path: candidate,
-            version: result.stdout.trim(),
-          };
-        }
-      } catch (error) {
-        console.error(`Failed to find ${toolName} in ${commonPath}`, error);
-      }
+    if (!path.isAbsolute(dir)) {
+      logger.warn(`PG_TOOLS_PATH must be an absolute path, got "${dir}"`);
+      return null;
     }
-
     try {
-      const result = await this.executeCommand(toolName, ["--version"], {
-        shell: true,
-      });
-      if (result.success) {
-        return {
-          found: true,
-          path: toolName,
-          version: result.stdout.trim(),
-        };
+      if (!fs.statSync(dir).isDirectory()) {
+        logger.warn(`PG_TOOLS_PATH "${dir}" is not a directory`);
+        return null;
       }
-    } catch (error) {
-      console.error(
-        `Failed to find ${toolName} in both hardcoded paths and PATH:`,
-        error
-      );
+    } catch {
+      logger.warn(`PG_TOOLS_PATH "${dir}" does not exist`);
+      return null;
+    }
+    return dir;
+  }
+
+  private async probeExecutable(
+    dir: string | null,
+    toolName: ToolName
+  ): Promise<ToolInfo> {
+    if (dir === null) return { available: false, path: "", version: "" };
+
+    const exeName = process.platform === "win32" ? `${toolName}.exe` : toolName;
+    const candidate = path.join(dir, exeName);
+    if (!fs.existsSync(candidate)) {
+      return { available: false, path: "", version: "" };
     }
 
-    return { found: false, path: "", version: "" };
+    const result = await this.executeCommand(candidate, ["--version"], {
+      silent: true,
+    });
+    return result.success
+      ? { available: true, path: candidate, version: result.stdout.trim() }
+      : { available: false, path: "", version: "" };
+  }
+
+  /**
+   * Find executable in common locations or PATH
+   */
+  private async findExecutable(toolName: ToolName): Promise<ToolInfo> {
+    for (const commonPath of this.getCommonPostgreSQLPaths()) {
+      const tool = await this.probeExecutable(commonPath, toolName);
+      if (tool.available) return tool;
+    }
+
+    const result = await this.executeCommand(toolName, ["--version"], {
+      silent: true,
+    });
+    if (result.success) {
+      return { available: true, path: toolName, version: result.stdout.trim() };
+    }
+
+    return { available: false, path: "", version: "" };
   }
 
   /**
@@ -625,88 +329,33 @@ export class DatabaseController {
     const platform = process.platform;
     const paths: string[] = [];
 
-    if (platform === "win32") {
-      const programFiles = [
-        "C:\\Program Files\\PostgreSQL",
-        "C:\\Program Files (x86)\\PostgreSQL",
-      ];
-
-      for (const basePath of programFiles) {
-        try {
-          if (fs.existsSync(basePath)) {
-            const versions = fs
-              .readdirSync(basePath, { withFileTypes: true })
-              .filter(
-                (dirent) => dirent.isDirectory() && /^\d+$/.test(dirent.name)
-              )
-              .map((dirent) => dirent.name)
-              .sort((a, b) => parseInt(b) - parseInt(a));
-
-            for (const version of versions) {
-              paths.push(path.join(basePath, version, "bin"));
-            }
-          }
-        } catch (error) {
-          console.log("Error scanning directories", error);
-        }
+    const addVersionedBins = (basePath: string, versionPattern: RegExp) => {
+      try {
+        if (!fs.existsSync(basePath)) return;
+        fs.readdirSync(basePath, { withFileTypes: true })
+          .filter((d) => d.isDirectory() && versionPattern.test(d.name))
+          .map((d) => d.name)
+          .sort((a, b) => parseFloat(b) - parseFloat(a))
+          .forEach((version) => paths.push(path.join(basePath, version, "bin")));
+      } catch (error) {
+        logger.debug(`Error scanning ${basePath}`, error);
       }
-    }
-    if (platform === "darwin") {
-      const macPaths = [
+    };
+
+    if (platform === "win32") {
+      addVersionedBins("C:\\Program Files\\PostgreSQL", /^\d+$/);
+      addVersionedBins("C:\\Program Files (x86)\\PostgreSQL", /^\d+$/);
+    } else if (platform === "darwin") {
+      [
         "/usr/local/opt/postgresql",
         "/opt/homebrew/opt/postgresql",
         "/usr/local/Cellar/postgresql",
         "/opt/homebrew/Cellar/postgresql",
-      ];
-
-      for (const basePath of macPaths) {
-        try {
-          if (fs.existsSync(basePath)) {
-            const versions = fs
-              .readdirSync(basePath, { withFileTypes: true })
-              .filter(
-                (dirent) => dirent.isDirectory() && /^\d+/.test(dirent.name)
-              )
-              .map((dirent) => dirent.name)
-              .sort((a, b) => {
-                const aNum = parseFloat(a);
-                const bNum = parseFloat(b);
-                return bNum - aNum;
-              });
-
-            for (const version of versions) {
-              paths.push(path.join(basePath, version, "bin"));
-            }
-          }
-        } catch (error) {
-          console.log("Error scanning directories", error);
-        }
-      }
-
+      ].forEach((p) => addVersionedBins(p, /^\d+/));
       paths.push("/usr/local/bin", "/opt/homebrew/bin");
     } else {
-      const linuxPaths = ["/usr/lib/postgresql", "/opt/postgresql"];
-
-      for (const basePath of linuxPaths) {
-        try {
-          if (fs.existsSync(basePath)) {
-            const versions = fs
-              .readdirSync(basePath, { withFileTypes: true })
-              .filter(
-                (dirent) => dirent.isDirectory() && /^\d+$/.test(dirent.name)
-              )
-              .map((dirent) => dirent.name)
-              .sort((a, b) => parseInt(b) - parseInt(a));
-
-            for (const version of versions) {
-              paths.push(path.join(basePath, version, "bin"));
-            }
-          }
-        } catch (error) {
-          console.log("Error scanning directories", error);
-        }
-      }
-
+      addVersionedBins("/usr/lib/postgresql", /^\d+$/);
+      addVersionedBins("/opt/postgresql", /^\d+$/);
       paths.push("/usr/bin", "/usr/local/bin");
     }
 
@@ -714,189 +363,85 @@ export class DatabaseController {
   }
 
   /**
-   * Clean connection string by removing unsupported query parameters
+   * Turns the connection string into something pg_dump accepts. The password
+   * is moved to PGPASSWORD so that it doesn't end up in the process list.
    */
-  private cleanConnectionString(connectionString: string): string {
+  private toPgConnection(connectionString: string): {
+    dbname: string;
+    env: NodeJS.ProcessEnv;
+  } {
+    const env = { ...process.env };
     try {
       const url = new URL(connectionString);
 
-      // Remove query parameters that pg_dump doesn't support
-      const unsupportedParams = [
+      // Prisma specific parameters that pg_dump doesn't understand
+      [
         "schema",
         "search_path",
         "sslmode",
         "sslcert",
         "sslkey",
         "sslrootcert",
-      ];
-      unsupportedParams.forEach((param) => {
-        url.searchParams.delete(param);
-      });
+      ].forEach((param) => url.searchParams.delete(param));
 
-      return url.toString();
+      if (url.password) {
+        env.PGPASSWORD = decodeURIComponent(url.password);
+        url.password = "";
+      }
+
+      return { dbname: url.toString(), env };
     } catch (error) {
-      // If it's not a valid URL, return as-is
       logger.warn("Could not parse connection string as URL:", error);
-      return connectionString;
+      return { dbname: connectionString, env };
     }
   }
 
   /**
-   * Build pg_dump command arguments
+   * Build pg_dump command arguments for a plain SQL export
    */
   private buildPgDumpArgs(
-    connectionString: string,
+    dbname: string,
+    schema: string,
     outputPath: string,
     options: {
-      format: string;
       includeData: boolean;
       schemaOnly: boolean;
       dataOnly: boolean;
       compress: boolean;
     }
   ): string[] {
-    const args: string[] = [];
+    const args = [
+      "--format=plain",
+      "--no-owner",
+      "--no-privileges",
+      `--schema="${schema.replace(/"/g, '""')}"`,
+      "--column-inserts",
+    ];
 
-    // Add format first
-    if (options.format === "custom") {
-      args.push("--format=custom");
-    } else if (options.format === "tar") {
-      args.push("--format=tar");
-    } else if (options.format === "directory") {
-      args.push("--format=directory");
-    }
-
-    // Add data options
-    if (options.schemaOnly) {
+    if (options.schemaOnly || (!options.includeData && !options.dataOnly)) {
       args.push("--schema-only");
     } else if (options.dataOnly) {
       args.push("--data-only");
-    } else if (!options.includeData) {
-      args.push("--schema-only");
     }
 
-    // Add compression (only supported for custom format)
-    if (options.compress && options.format === "custom") {
+    // For plain format this gzips the whole file
+    if (options.compress) {
       args.push("--compress=9");
     }
 
-    // Add output file
-    args.push("--file", outputPath);
-
-    // Add verbose output
-    args.push("--verbose");
-
-    // Parse connection string to remove unsupported query parameters
-    const cleanConnectionString = this.cleanConnectionString(connectionString);
-    args.push(cleanConnectionString);
+    args.push("--file", outputPath, "--dbname", dbname);
 
     return args;
   }
 
   /**
-   * Build pg_restore command arguments
-   */
-  private buildPgRestoreArgs(
-    connectionString: string,
-    inputPath: string,
-    options: {
-      clean: boolean;
-      format: string;
-      ifExists?: boolean;
-      create?: boolean;
-      singleTransaction?: boolean;
-      noOwner?: boolean;
-      noPrivileges?: boolean;
-      exitOnError?: boolean;
-    }
-  ): string[] {
-    const args: string[] = [];
-
-    // Add clean option
-    if (options.clean) {
-      args.push("--clean");
-    }
-    if (options.ifExists) {
-      args.push("--if-exists");
-    }
-    if (options.create) {
-      args.push("--create");
-    }
-
-    // Add format
-    if (options.format === "custom") {
-      args.push("--format=custom");
-    } else if (options.format === "tar") {
-      args.push("--format=tar");
-    } else if (options.format === "directory") {
-      args.push("--format=directory");
-    }
-
-    // Add verbose output
-    args.push("--verbose");
-    if (options.singleTransaction) {
-      args.push("--single-transaction");
-    }
-    if (options.noOwner) {
-      args.push("--no-owner");
-    }
-    if (options.noPrivileges) {
-      args.push("--no-privileges");
-    }
-    if (options.exitOnError) {
-      args.push("--exit-on-error");
-    }
-
-    // Add connection string using --dbname parameter
-    const cleanConnectionString = this.cleanConnectionString(connectionString);
-    args.push("--dbname", cleanConnectionString);
-
-    // Add input file as the last argument
-    args.push(inputPath);
-
-    return args;
-  }
-
-  /**
-   * Inspect a pg_restore archive list to see if it contains a CREATE DATABASE entry
-   */
-  private async archiveHasCreateDatabase(
-    pgRestorePath: string,
-    archivePath: string
-  ): Promise<boolean> {
-    const listResult = await this.executeCommand(pgRestorePath, [
-      "-l",
-      archivePath,
-    ]);
-    if (!listResult.success) return false;
-    const stdout = listResult.stdout || "";
-    // Lines look like: "; Archive created at ..." or entries like "DATABASE - dbname"
-    return /\bDATABASE\b\s+-\s+/i.test(stdout);
-  }
-
-  /**
-   * Build psql command arguments
-   */
-  private buildPsqlArgs(connectionString: string, inputPath: string): string[] {
-    const args: string[] = [];
-
-    // Add file input
-    args.push("--file", inputPath);
-
-    // Add connection string using --dbname parameter
-    const cleanConnectionString = this.cleanConnectionString(connectionString);
-    args.push("--dbname", cleanConnectionString);
-
-    return args;
-  }
-
-  /**
-   * Execute a command and return the result
+   * Execute a command and return the result. No shell is used, so arguments
+   * (e.g. the connection string) are never interpreted by a shell.
    */
   private async executeCommand(
     command: string,
     args: string[],
-    options: { shell?: boolean; silent?: boolean } = {}
+    options: { silent?: boolean; env?: NodeJS.ProcessEnv } = {}
   ): Promise<{
     success: boolean;
     stdout: string;
@@ -904,11 +449,10 @@ export class DatabaseController {
     error?: string;
   }> {
     return new Promise((resolve) => {
-      const quotedCommand = command.includes(" ") ? `"${command}"` : command;
-
-      const child = spawn(quotedCommand, args, {
-        stdio: ["pipe", "pipe", "pipe"],
-        shell: options.shell || process.platform === "win32",
+      const child = spawn(command, args, {
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        env: options.env ?? process.env,
       });
 
       let stdout = "";
@@ -924,9 +468,7 @@ export class DatabaseController {
 
       child.on("close", (code) => {
         if (code !== 0 && !options.silent) {
-          logger.error(`Command failed: ${quotedCommand} ${args.join(" ")}`);
-          logger.error(`Exit code: ${code}`);
-          logger.error(`stdout: ${stdout}`);
+          logger.error(`Command failed: ${command} (exit code ${code})`);
           logger.error(`stderr: ${stderr}`);
         }
 
@@ -942,10 +484,9 @@ export class DatabaseController {
       });
 
       child.on("error", (error) => {
-        logger.error(
-          `Command error: ${quotedCommand} ${args.join(" ")}`,
-          error
-        );
+        if (!options.silent) {
+          logger.error(`Command error: ${command}`, error);
+        }
         resolve({
           success: false,
           stdout,
