@@ -12,15 +12,24 @@ App_Data). See [Runbook](#runbook-compare-v2-and-v3) for how to rerun it.
 
 Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 
-| #    | Item                                   | Status                |
-| ---- | -------------------------------------- | --------------------- |
-| 1    | Layer ids in tool options              | ☑ `68110bfdf`         |
-| 1b–e | Follow-ups to 1                        | ☐                     |
-| 2    | InfoDialog has no content              | ☐ next                |
-| 3    | Layer info is lost                     | ☐                     |
-| 4    | Per-layer settings merged into service | ☐ decide              |
-| 5    | Shared tools keep first map's options  | ☐ needs real App_Data |
-| 6    | Every map gets every search/edit layer | ☐ needs real App_Data |
+| #   | Item                                               | Status                                      |
+| --- | -------------------------------------------------- | ------------------------------------------- |
+| 1   | Layer ids in tool options                          | ☑ `68110bfdf`                               |
+| 1b  | Search tool without `layers`; no `selectedSources` | ☐ must; do with 6                           |
+| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                      |
+| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias             |
+| 1e  | Fir/Kir options not checked                        | ☐ must                                      |
+| 2   | InfoDialog has no content                          | ☐ next: seed + translator                   |
+| 3   | Layer info is lost                                 | ☐ serious: fix seed                         |
+| 4   | Per-layer settings merged into service             | ☐ serious: per-layer `imageFormat` (schema) |
+| 5   | Shared tools keep first map's options              | ☐ seed: keep per-map overrides              |
+| 6   | Every map gets every search/edit layer             | ☐ super-important                           |
+| M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                         |
+| M2  | `map.measurementMethod` missing in v3              | ☐ add                                       |
+| M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                     |
+| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used              |
+
+Order: 2 → 3 → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
 
 ## Bugs
 
@@ -120,16 +129,15 @@ subset per map. Ties in with 1b and 5.
 
 ## Minor
 
-
-- ☐ `map.logo` lost its leading `/` (`/logoLight.png` → `logoLight.png`).
+- M1 ☐ `map.logo` lost its leading `/` (`/logoLight.png` → `logoLight.png`).
   > _JW comment:_ Not sure here, but perhaps we should keep it as it was previously to improve compatibility with old configs.
-- ☐ `map.measurementMethod` doesn't exist in v3: a map can't be set to `sphere`.
+- M2 ☐ `map.measurementMethod` doesn't exist in v3: a map can't be set to `sphere`.
   > _JW comment:_ Must be added.
-- ☐ `internalLayerName` should be removed from the response sent to Client (on `public/` endpoint). Client doesn't read it, we shouldn't expose it - it's Admin-only.
+- M3 ☐ `internalLayerName` should be removed from the response sent to Client (on `public/` endpoint). Client doesn't read it, we shouldn't expose it - it's Admin-only.
 
 ## Harmless or intended (no action)
 
-- ☐ MapSwitcher title: v2 took the layerswitcher's `themeMapHeaderCaption`
+- M4 ☐ MapSwitcher title: v2 took the layerswitcher's `themeMapHeaderCaption`
   ("Standardkartan"), v3 takes the map title ("Hajk - open source webGIS").
   > _JW comment:_ This has always been a bug and we are finally about to fix it. `themeMapHeaderCaption` should be removed and map's title should be what's shown in the Map Switcher.
 - All layers have new layer ids (cuids). That's expected and they are consistent within the response; see 1c/1d for links.
