@@ -12,13 +12,14 @@ import {
 } from "../utils/build-client-map-config.ts";
 import { washClientTools } from "../utils/group-visibility.ts";
 import { onlyAvailable, requireAvailableMap } from "../utils/availability.ts";
+import { grabBoolean } from "../../../common/utils/dot-env-helpers.ts";
 
 const logger = log4js.getLogger("service.v3.public");
 
 class PublicService {
   // In order to ensure compatibility with existing Hajk v4 Client we default
   // to legacy config mode.
-  #useLegacyConfig = process.env.USE_LEGACY_MAP_CONFIG ?? true;
+  #useLegacyConfig = grabBoolean("USE_LEGACY_MAP_CONFIG", true);
 
   constructor() {
     logger.debug("Initiating Public Service");
