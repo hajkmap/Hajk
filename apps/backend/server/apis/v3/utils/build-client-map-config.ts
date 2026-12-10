@@ -402,11 +402,12 @@ export async function buildClientMapForMap(mapName: string) {
 
 /**
  * The map's background layers for the layerswitcher, those the user gets now;
- * ids are instance ids.
+ * ids are the client ids from `backgroundIds` (see the layer tree).
  */
 async function buildClientBaselayersForMap(
   mapName: string,
-  adUser: string | undefined
+  adUser: string | undefined,
+  backgroundIds: ReadonlyMap<string, string>
 ): Promise<ClientLayerSwitcherLayerRef[]> {
   const availability = {
     select: {
@@ -440,7 +441,7 @@ async function buildClientBaselayersForMap(
     }
   }
   return available.map((instance) => ({
-    id: instance.id,
+    id: backgroundIds.get(instance.id) ?? instance.id,
     drawOrder: instance.zIndex,
     visibleAtStart: instance.visibleAtStart,
     infobox:
@@ -510,7 +511,7 @@ export async function buildClientToolsForMap(
       include: { tool: true },
       orderBy: { index: "asc" },
     }),
-    buildClientBaselayersForMap(mapName, adUser),
+    buildClientBaselayersForMap(mapName, adUser, layerTree.backgroundIds),
     prisma.theme.findMany({
       where: { mapName, deletedAt: null },
       orderBy: { title: "asc" },

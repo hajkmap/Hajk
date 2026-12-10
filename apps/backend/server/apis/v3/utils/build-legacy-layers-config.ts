@@ -8,6 +8,7 @@ import {
   toClientServiceFields,
   type ClientLayerBucket,
 } from "./to-client-format.ts";
+import type { ClientLayerTree } from "./build-client-layer-tree.ts";
 
 const logger = log4js.getLogger("util.build-legacy-layers-config");
 
@@ -262,7 +263,7 @@ const mapPlacementFilter = (
 function appendSearchLayerToWfs(
   out: HajkLegacyLayersConfigDocument,
   searchLayer: SearchLayerWithRelations,
-  instance?: { id: string; zIndex: number; visibleAtStart: boolean }
+  instance?: { zIndex: number; visibleAtStart: boolean }
 ) {
   const service = searchLayer.service;
   const svc = toClientServiceFields({
@@ -289,7 +290,8 @@ function appendSearchLayerToWfs(
       : [];
 
   out.wfslayers.push({
-    id: instance?.id ?? searchLayer.id,
+    // The layer's own id, which tool options (the search tool's layers) name.
+    id: searchLayer.id,
     caption: searchLayer.name,
     url: svc.url,
     layers: selected,
@@ -325,18 +327,19 @@ function appendSearchLayerToWfs(
 function appendEditingLayerToWfst(
   out: HajkLegacyLayersConfigDocument,
   editingLayer: EditingLayerWithRelations,
-  instance?: { id: string; zIndex: number }
+  instance?: { zIndex: number }
 ) {
   out.wfstlayers.push(toClientWfstLayer(editingLayer, instance));
 }
 
 /**
  * An editing layer as the client's `wfstlayers` have it. On a map, `instance`
- * is its placement there, whose id the client then uses.
+ * is its placement there. The id is the layer's own, which tool options
+ * (activeServices, serviceId) and the ogc endpoints name.
  */
 export function toClientWfstLayer(
   editingLayer: EditingLayerWithRelations,
-  instance?: { id: string; zIndex: number }
+  instance?: { zIndex: number }
 ): Record<string, unknown> {
   const service = editingLayer.service;
   const svc = toClientServiceFields({
@@ -355,7 +358,7 @@ export function toClientWfstLayer(
   const optionsRec = getOptionsRecord(editingLayer.options);
 
   return {
-    id: instance?.id ?? editingLayer.id,
+    id: editingLayer.id,
     caption: editingLayer.name,
     url: svc.url,
     serverType: svc.serverType,
@@ -390,14 +393,16 @@ export interface DisplayLayerPlacement {
 }
 
 /**
- * @param treePlacements the layers of the map's layer tree, one per placement.
+ * @param layerTree the map's layer tree: its layers, one per placement, and
+ * the client ids of its background layers.
  * @param adUser the AD account the client's request runs as, if any.
  */
 export async function buildLegacyLayersConfigForMap(
   mapName: string,
-  treePlacements: DisplayLayerPlacement[],
+  layerTree: Pick<ClientLayerTree, "placements" | "backgroundIds">,
   adUser: string | undefined
 ): Promise<HajkLegacyLayersConfigDocument> {
+  const { placements: treePlacements, backgroundIds } = layerTree;
   const allInstances = await prisma.layerInstance.findMany({
     where: {
       AND: [
@@ -523,7 +528,10 @@ export async function buildLegacyLayersConfigForMap(
     if (inst.usage !== UseType.BACKGROUND) {
       continue;
     }
-    appendDisplayLayer(out, inst);
+    appendDisplayLayer(out, {
+      ...inst,
+      id: backgroundIds.get(inst.id) ?? inst.id,
+    });
   }
 
   for (const placement of treePlacements) {

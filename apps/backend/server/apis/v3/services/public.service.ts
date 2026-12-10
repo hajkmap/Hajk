@@ -74,21 +74,27 @@ class PublicService {
     // for both the layer definitions and the layerswitcher.
     const layerTree = await buildClientLayerTreeForMap(mapName, adUser);
 
-    const [layersConfig, analytics, theMap, projections, tools, userSpecificMaps] =
-      await Promise.all([
-        buildLegacyLayersConfigForMap(mapName, layerTree.placements, adUser),
-        Promise.resolve(
-          ["plausible", "matomo"].includes(process.env.ANALYTICS_TYPE as string)
-            ? getAnalyticsOptionsFromDotEnv()
-            : []
-        ),
-        buildClientMapForMap(mapName),
-        buildClientProjectionsForMap(mapName),
-        buildClientToolsForMap(mapName, layerTree, adUser).then((tools) =>
-          washClientTools(tools, adUser)
-        ),
-        this.#getAllMaps(adUser),
-      ]);
+    const [
+      layersConfig,
+      analytics,
+      theMap,
+      projections,
+      tools,
+      userSpecificMaps,
+    ] = await Promise.all([
+      buildLegacyLayersConfigForMap(mapName, layerTree, adUser),
+      Promise.resolve(
+        ["plausible", "matomo"].includes(process.env.ANALYTICS_TYPE as string)
+          ? getAnalyticsOptionsFromDotEnv()
+          : []
+      ),
+      buildClientMapForMap(mapName),
+      buildClientProjectionsForMap(mapName),
+      buildClientToolsForMap(mapName, layerTree, adUser).then((tools) =>
+        washClientTools(tools, adUser)
+      ),
+      this.#getAllMaps(adUser),
+    ]);
 
     return this.#useLegacyConfig
       ? {

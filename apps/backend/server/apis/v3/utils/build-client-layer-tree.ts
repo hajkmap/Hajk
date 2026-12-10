@@ -65,11 +65,14 @@ export interface ClientLayerTree {
   groups: ClientLayerSwitcherGroupNode[];
   /** One per layer placement; ids match the layer refs in `groups`. */
   placements: DisplayLayerPlacement[];
+  /** The client id of each of the map's background layer instances, by instance id. */
+  backgroundIds: Map<string, string>;
 }
 
 const EMPTY_TREE: ClientLayerTree = {
   groups: [],
   placements: [],
+  backgroundIds: new Map(),
 };
 
 /** The client's info group fields for a group. */
@@ -112,9 +115,9 @@ export async function buildClientLayerTreeForMap(
   );
 
   // The tree's layers are drawn above the background.
-  const background = await prisma.layerInstance.aggregate({
+  const background = await prisma.layerInstance.findMany({
     where: { map: { name: mapName }, usage: UseType.BACKGROUND },
-    _max: { zIndex: true },
+    select: { id: true, displayLayerId: true, zIndex: true },
   });
 
   // Layer definitions for every layer in the tree (deleted ones, and those the
@@ -279,7 +282,10 @@ export async function buildClientLayerTreeForMap(
 
   // The map's own draw order (top first, set apart from the tree), above the
   // background. A layer not in it goes on top.
-  const base = background._max.zIndex ?? 0;
+  const base =
+    background.length > 0
+      ? Math.max(...background.map((inst) => inst.zIndex))
+      : 0;
   const position = new Map(drawOrder.map((id, index) => [id, index]));
   for (const entry of ordered) {
     const at = position.get(entry.layerId) ?? -1;
@@ -290,5 +296,36 @@ export async function buildClientLayerTreeForMap(
   return {
     groups,
     placements: ordered.map(({ placement }) => placement),
+    backgroundIds: backgroundClientIds(background, usedIds),
   };
+}
+
+/**
+ * Client ids for a map's background layer instances. A background layer gets
+ * its display layer's own id, as a layer in the tree does, since tool options
+ * (LayerComparer's chosenLayers …), themes and links name layers by that id.
+ * Where that id is taken (by the tree, or because the layer is a background
+ * twice), the instance's own id keeps the layers apart. All of the map's
+ * instances count, whoever asks, so an id is the same for every user.
+ */
+function backgroundClientIds(
+  instances: { id: string; displayLayerId: string | null }[],
+  takenIds: ReadonlySet<string>
+): Map<string, string> {
+  const count = new Map<string, number>();
+  for (const { displayLayerId } of instances) {
+    if (displayLayerId) {
+      count.set(displayLayerId, (count.get(displayLayerId) ?? 0) + 1);
+    }
+  }
+  return new Map(
+    instances.map(({ id, displayLayerId }) => [
+      id,
+      displayLayerId &&
+      count.get(displayLayerId) === 1 &&
+      !takenIds.has(displayLayerId)
+        ? displayLayerId
+        : id,
+    ])
+  );
 }

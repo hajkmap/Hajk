@@ -1568,6 +1568,105 @@ async function remapLayerswitcherToolOptionsLayerIds() {
   }
 }
 
+/**
+ * Tool options other than the layerswitcher's that name layers by their
+ * layers.json id, and which kind of layer each names. The admin stores the
+ * new id of that kind of layer in them, and the client gets these ids.
+ */
+const TOOL_OPTION_LAYER_REFS = {
+  search: { layers: "search", selectedSources: "display" },
+  layercomparer: { chosenLayers: "display" },
+  edit: { activeServices: "editing" },
+  attributeeditor: { activeServices: "editing" },
+  collector: { serviceId: "editing" },
+  timeslider: { layers: "display" },
+};
+
+const LAYER_ID_MAPS = {
+  display: jsonToDisplayLayerId,
+  search: jsonToSearchLayerId,
+  editing: jsonToEditingLayerId,
+};
+
+/**
+ * The options with the layers.json ids in TOOL_OPTION_LAYER_REFS replaced by
+ * the new ids. A reference is an id or an object with it as `id`, alone or in
+ * a list. Ids that name no layer of that kind are kept, and reported.
+ */
+function remapLayerIdsInToolOptions(type, options, unknownIds) {
+  const refs = TOOL_OPTION_LAYER_REFS[type];
+  if (!refs || !options || typeof options !== "object") {
+    return options;
+  }
+
+  const next = { ...options };
+  for (const [key, kind] of Object.entries(refs)) {
+    const idMap = LAYER_ID_MAPS[kind];
+    const remapId = (id) => {
+      const nextId = idMap.get(id) ?? idMap.get(String(id));
+      if (nextId === undefined) unknownIds.add(`${type}.${key}: ${id}`);
+      return nextId ?? id;
+    };
+    const remapRef = (ref) => {
+      if (typeof ref === "string" || typeof ref === "number") {
+        return remapId(ref);
+      }
+      if (ref && typeof ref === "object" && ref.id != null) {
+        return { ...ref, id: remapId(ref.id) };
+      }
+      return ref;
+    };
+
+    if (Array.isArray(next[key])) {
+      next[key] = next[key].map(remapRef);
+    } else if (next[key] != null && next[key] !== "") {
+      next[key] = remapRef(next[key]);
+    }
+  }
+  return next;
+}
+
+/**
+ * After the layers exist, rewrite the layer ids in the options of the tools
+ * in TOOL_OPTION_LAYER_REFS, as remapLayerswitcherToolOptionsLayerIds does
+ * for the layerswitcher.
+ */
+async function remapToolOptionsLayerIds() {
+  const tools = await prisma.toolInstance.findMany({
+    where: { type: { in: Object.keys(TOOL_OPTION_LAYER_REFS) } },
+    select: { id: true, type: true, options: true },
+  });
+
+  const unknownIds = new Set();
+  for (const tool of tools) {
+    await prisma.toolInstance.update({
+      where: { id: tool.id },
+      data: {
+        options: remapLayerIdsInToolOptions(
+          tool.type,
+          tool.options,
+          unknownIds
+        ),
+      },
+    });
+  }
+
+  if (tools.length > 0) {
+    console.log(
+      `Remapped layer ids in the options of ${tools.length} tool(s): ${tools
+        .map((tool) => tool.type)
+        .join(", ")}`
+    );
+  }
+  if (unknownIds.size > 0) {
+    console.warn(
+      `Tool options name layers that layers.json doesn't have, kept as they are:\n  ${[
+        ...unknownIds,
+      ].join("\n  ")}`
+    );
+  }
+}
+
 async function main() {
   // The known plugin types — Tool instances reference these via FK.
   await createToolTypes();
@@ -1582,6 +1681,9 @@ async function main() {
   // Rewrite layerswitcher Tool.options layer ids to Prisma DisplayLayer ids
   // before building the layer trees from those options.
   await remapLayerswitcherToolOptionsLayerIds();
+  // The same for the other tools whose options name layers (search,
+  // layercomparer, edit …).
+  await remapToolOptionsLayerIds();
   // Assign sequential drawOrder (bottom = 1, alphabetic) on groups[].layers[];
   // each map's draw order (Ritordning) is taken from it.
   await assignLayerswitcherDrawOrderIndexes();
