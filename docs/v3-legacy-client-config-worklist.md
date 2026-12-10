@@ -19,8 +19,8 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                      |
 | 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias             |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                      |
-| 2   | InfoDialog has no content                          | ☐ next: seed + translator                   |
-| 3   | Layer info is lost                                 | ☐ serious: fix seed                         |
+| 2   | InfoDialog has no content                          | ☑ (this commit)                             |
+| 3   | Layer info is lost                                 | ☐ next; serious: fix seed                   |
 | 4   | Per-layer settings merged into service             | ☐ serious: per-layer `imageFormat` (schema) |
 | 5   | Shared tools keep first map's options              | ☐ seed: keep per-map overrides              |
 | 6   | Every map gets every search/edit layer             | ☐ super-important                           |
@@ -29,7 +29,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                     |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used              |
 
-Order: 2 → 3 → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
+Order: ~~2~~ → 3 → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
 
 ## Bugs
 
@@ -82,14 +82,29 @@ A database seeded before `68110bfdf` must be seeded again.
   Decide: accept, or keep the layers.json id on the layer as an alias.
 - 1e ☐ Fir/Kir options (`wfsRealEstateLayer` …) not checked; not in map_1.
 
-### 2. ☐ InfoDialog has no content
+### 2. ☑ InfoDialog has no content
 
-Its options are a list of dialogs. The seed stored them as an object
-(`{"0": {...}}`), so Client sees one dialog without name or text. Fix in the
-seed (keep lists as lists); consider letting the translator turn a
-numeric-keyed object back into a list.
+Its options are a list of dialogs. The seed spread that list into an object
+(`{"0": {...}, "1": {...}}`), so Client saw one dialog without name or text.
 
 > _JW comment:_ I agree.
+
+Fixed:
+
+- **Seed** (`toolOptionsObject()` in `prisma/seed.js`) keeps the list, wrapped
+  in an object: `{ "dialogs": [...] }`. Tool options stay objects in v3,
+  because the admin and the per-map overrides (`ToolsOnMaps.options`) merge
+  them as objects; a bare list would be spread again on the first save.
+- **Translator** (`utils/tool-list-options.ts`, used by
+  `buildClientToolsForMap`) gives Client the list. It also reads the spread
+  form, so a database seeded earlier works without a new seed.
+- **AD**: `washClientTools` now drops the dialogs whose `visibleForGroups`
+  the user isn't in, as v2 did.
+
+On map_1, Client now gets both dialogs, identical to v2.
+
+Not done: the new admin has no InfoDialog form yet
+(`pages/tools/renderers`). When it gets one, it should edit `dialogs`.
 
 ### 3. ☐ Layer info is lost
 

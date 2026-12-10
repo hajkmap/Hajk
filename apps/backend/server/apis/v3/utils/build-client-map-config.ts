@@ -17,6 +17,7 @@ import type {
   ClientLayerTree,
 } from "./build-client-layer-tree.ts";
 import { activeLayerInstanceWhere } from "./layer-instance.ts";
+import { LIST_OPTIONS_KEY, toClientListOptions } from "./tool-list-options.ts";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -588,6 +589,16 @@ export async function buildClientToolsForMap(
             // without relying on the active map name.
             documentHandlerId: entry.tool.id,
           },
+        };
+      }
+
+      // InfoDialog …: the client reads these options as a list.
+      const listKey = LIST_OPTIONS_KEY[entry.tool.type];
+      if (listKey !== undefined) {
+        return {
+          type: entry.tool.type,
+          index: entry.index,
+          options: toClientListOptions(options, listKey),
         };
       }
 

@@ -189,6 +189,29 @@ function toOptionNumber(value) {
   return undefined;
 }
 
+/**
+ * Tools whose map-file options are a list, and the key v3 keeps that list
+ * under; see LIST_OPTIONS_KEY in server/apis/v3/utils/tool-list-options.ts,
+ * which turns it back into a list for the client.
+ */
+const LIST_OPTIONS_KEY = { infodialog: "dialogs" };
+
+/**
+ * A tool's options as an object. A list (InfoDialog's dialogs) is wrapped
+ * under its key, instead of being spread into an object with keys "0", "1" …
+ */
+function toolOptionsObject(type, options) {
+  if (!Array.isArray(options)) return options ?? {};
+  const key = LIST_OPTIONS_KEY[type];
+  if (key === undefined) {
+    console.warn(
+      `  Tool ${type} has a list as options, which v3 doesn't read; kept under "items".`
+    );
+    return { items: options };
+  }
+  return { [key]: options };
+}
+
 function toolsOnMapsOptions(toolOptions) {
   const options = {};
   if (TOOL_TARGETS.has(toolOptions.target)) {
@@ -351,7 +374,7 @@ async function readMapConfigAndPopulateMap(file) {
       create: { type: toolType, title: toolType },
     });
 
-    const toolOptions = t.options ?? {};
+    const toolOptions = toolOptionsObject(toolType, t.options);
     if (toolType === "layerswitcher") {
       const groupCount = Array.isArray(toolOptions.groups)
         ? toolOptions.groups.length

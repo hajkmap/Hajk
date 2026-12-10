@@ -84,8 +84,8 @@ async function washEntries(
 }
 
 /**
- * The tools, each with only the activeServices (editing services) and FME
- * products `user` may see.
+ * The tools, each with only the activeServices (editing services), FME
+ * products and list entries (InfoDialog's dialogs) `user` may see.
  */
 export async function washClientTools(
   tools: ClientTool[],
@@ -94,6 +94,15 @@ export async function washClientTools(
   if (!isAdLookupActive()) return tools;
   const washed: ClientTool[] = [];
   for (const tool of tools) {
+    // A tool whose options are a list (InfoDialog's dialogs): each entry may
+    // have its own groups.
+    if (Array.isArray(tool.options)) {
+      washed.push({
+        ...tool,
+        options: await washEntries(tool.options, user, `${tool.type} entry`),
+      });
+      continue;
+    }
     const options = isPlainObject(tool.options) ? tool.options : undefined;
     if (options === undefined) {
       washed.push(tool);
