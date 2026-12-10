@@ -303,7 +303,7 @@ function appendSearchLayerToWfs(
     outputFormat: searchOutputToClient(searchLayer.outputFormat),
     infoVisible: false,
     infoTitle: metadata?.title ?? null,
-    infoText: searchLayer.description ?? null,
+    infoText: metadata?.description ?? null,
     infoUrl: metadata?.url ?? null,
     infoUrlText: metadata?.urlTitle ?? null,
     infoOwner: metadata?.owner ?? null,
@@ -606,7 +606,7 @@ function appendDisplayLayer(
         metadata?.title != null &&
         metadata.title !== ""),
     infoTitle: metadata?.title ?? "",
-    infoText: layer.description ?? "",
+    infoText: metadata?.description ?? "",
     infoUrl: metadata?.url ?? "",
     infoUrlText: metadata?.urlTitle ?? "",
     infoOwner: metadata?.owner ?? "",
@@ -849,7 +849,7 @@ function appendDisplayLayer(
       infoText:
         typeof optionsRec.vectorInfoText === "string"
           ? optionsRec.vectorInfoText
-          : (layer.description ?? null),
+          : (metadata?.description ?? null),
       infoUrl: metadata?.url ?? null,
       infoUrlText: metadata?.urlTitle ?? null,
       infoOwner: metadata?.owner ?? null,

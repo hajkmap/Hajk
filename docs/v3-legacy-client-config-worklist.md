@@ -19,8 +19,8 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                      |
 | 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias             |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                      |
-| 2   | InfoDialog has no content                          | ☑ (this commit)                             |
-| 3   | Layer info is lost                                 | ☐ next; serious: fix seed                   |
+| 2   | InfoDialog has no content                          | ☑ Part 2                                    |
+| 3   | Layer info is lost                                 | ☑ (this commit)                             |
 | 4   | Per-layer settings merged into service             | ☐ serious: per-layer `imageFormat` (schema) |
 | 5   | Shared tools keep first map's options              | ☐ seed: keep per-map overrides              |
 | 6   | Every map gets every search/edit layer             | ☐ super-important                           |
@@ -29,7 +29,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                     |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used              |
 
-Order: ~~2~~ → 3 → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
+Order: ~~2~~ → ~~3~~ → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
 
 ## Bugs
 
@@ -106,14 +106,29 @@ On map_1, Client now gets both dialogs, identical to v2.
 Not done: the new admin has no InfoDialog form yet
 (`pages/tools/renderers`). When it gets one, it should edit `dialogs`.
 
-### 3. ☐ Layer info is lost
+### 3. ☑ Layer info is lost
 
-- `infoText`: the seed writes it to `metadata.description`, the translator
-  reads `layer.description` → lost on 20 of 24 layers in map_1.
-- `infoVisible`: the seed never sets `showMetadata` → "i" button gone on 18 layers.
-- `attribution`: the seed never stores it → lost on 2 layers.
+The seed and the translator disagreed on where the info fields live, so on
+map_1 20 of 24 layers lost their info text, 18 their info button and 2 their
+attribution.
 
 > _JW comment:_ This is serious. Perhaps we must improve the migration (`seed.js`) script?
+
+Decided: `metadata.description` (the admin's Metadata tab, "shown in the
+metadata dialog") is the info text Client shows. `layer.description` (General
+tab) is internal only and never reaches Client.
+
+Fixed:
+
+- **Translator** (`build-legacy-layers-config.ts`): `infoText` comes from
+  `metadata.description` for display, vector and search layers; it came from
+  `layer.description`.
+- **Seed**: `infoVisible` → `showMetadata`, `attribution` →
+  `metadata.attribution`, `infoOpenDataLink` → `metadata.urlOpenData`
+  (`infoText` already went to `metadata.description`).
+
+On map_1 the info fields are now identical to v2. A database seeded earlier
+must be seeded again for `showMetadata` and attribution.
 
 ### 4. ☐ Per-layer settings merged into the service
 

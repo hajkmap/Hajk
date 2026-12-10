@@ -634,6 +634,8 @@ async function readAndPopulateLayers() {
                   url: layer.infoUrl,
                   urlTitle: layer.infoUrlText,
                   owner: layer.infoOwner,
+                  urlOpenData: layer.infoOpenDataLink || undefined,
+                  attribution: layer.attribution || undefined,
                   created: new Date(),
                 },
               },
@@ -697,6 +699,8 @@ async function readAndPopulateLayers() {
               hidpi: layer.hidpi,
               style: layer.style,
               hideExpandArrow: layer.hideExpandArrow,
+              // The info button in the client's layerswitcher.
+              showMetadata: layer.infoVisible === true,
               zIndex: layer.zIndex ?? 0,
               service: { connect: { id: service.id } },
               metadata: {
@@ -706,6 +710,8 @@ async function readAndPopulateLayers() {
                   url: layer.infoUrl,
                   urlTitle: layer.infoUrlText,
                   owner: layer.infoOwner,
+                  urlOpenData: layer.infoOpenDataLink || undefined,
+                  attribution: layer.attribution || undefined,
                   created: new Date(),
                 },
               },
