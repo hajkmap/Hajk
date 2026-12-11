@@ -16,8 +16,8 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | --- | -------------------------------------------------- | ------------------------------------------ |
 | 1   | Layer ids in tool options                          | ☑ `68110bfdf`                              |
 | 1b  | Search tool without `layers`; no `selectedSources` | ☑ Part 10                                  |
-| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☑ (this commit): alias                     |
-| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☑ (this commit): alias                     |
+| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☑ Part 12: alias                           |
+| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☑ Part 12: alias                           |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
 | 2   | InfoDialog has no content                          | ☑ Part 2                                   |
 | 3   | Layer info is lost                                 | ☑ Part 3                                   |
@@ -26,10 +26,11 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | 6   | Every map gets every search/edit layer             | ☑ Part 4                                   |
 | R1  | Seed stops at an unknown projection, silently      | ☑ Part 5                                   |
 | R2  | A group shared by maps gets every map's layers     | ☑ Part 5                                   |
-| R3  | Layer order in a shared group differs per map      | ☐ minor                                    |
+| R3  | Layer order in a shared group differs per map      | ✗ a group has one order                    |
 | R4  | MapSwitcher lists every map                        | ☑ Part 8                                   |
 | R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ Part 7                                   |
 | R6  | `legend` lost on some layers                       | ☑ Part 7                                   |
+| R7  | Draw order replaced by alphabetical order          | ☑ (this commit)                            |
 | M1  | `map.logo` lost its leading `/`                    | ☑ Part 9                                   |
 | M2  | `map.measurementMethod` missing in v3              | ☑ Part 9                                   |
 | M3  | `internalLayerName` sent to Client                 | ☑ Part 9                                   |
@@ -38,7 +39,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | A2  | Layer `description` is never shown                 | ☑ Part 9: removed                          |
 | A3  | Service type looks editable                        | ☑ Part 9                                   |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → ~~1c, 1d~~ → 1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → ~~1c, 1d~~ → ~~R7, R3~~ → all maps compared → 1e (left to Fir/Kir users).
 
 ## Bugs
 
@@ -286,8 +287,8 @@ Follow-ups:
     admin's `updateMapLayers`/`setMapLayers`/`useUpdateMapLayers`. The seed
     no longer makes such rows.
   - The admin refreshes the usage when a tool, or a map's tools, are saved.
-  - Left: `LayerInstance.searchLayerId` (search groups use it) and
-    `editingLayerId` (now unused, could be dropped).
+  - Left: `LayerInstance.searchLayerId` (search groups use it).
+    `editingLayerId` was dropped later (with R7).
 - ☑ The admin's search form needs its layer picker (1b, Part 10).
 
 ## Found with the real App_Data (70 maps, 2 700 layers)
@@ -306,9 +307,18 @@ Seeded and compared on `default`.
   a map's other layers in it are exceptions (MapGroupException ADD) of that
   map, after the layer before them there. `default` now has the same layers
   in every group as in v2.
-- R3 ☐ When maps order a shared group's layers or subgroups differently, the
+- R3 ✗ When maps order a shared group's layers or subgroups differently, the
   first map read decides (`default`: 3 groups). Could be done with HIDE + ADD
   exceptions; minor.
+  Decided: won't fix. A group is one group, with one order of its layers on
+  every map; the first map read gives it.
+- R7 ☑ The layers' draw order (layerswitcher `drawOrder`) was not v2's: the
+  seed replaced it with an alphabetical one (`assignLayerswitcherDrawOrderIndexes`),
+  so on `default` half of all layer pairs were stacked the other way round.
+  Fixed: the seed keeps the map file's order (highest on top) and sorts only
+  layers with the same `drawOrder` (such as the default 1000) by name. On
+  `default`, no pair of layers is stacked differently from v2 now (the
+  numbers differ, the order doesn't).
 - R4 ☑ MapSwitcher (`userSpecificMaps`): v2 listed only maps whose
   layerswitcher has `dropdownThemeMaps: true` (33 of 70), v3 listed every
   map. Fixed with M4: a map setting `showInMapSelector` (Map.options; admin:

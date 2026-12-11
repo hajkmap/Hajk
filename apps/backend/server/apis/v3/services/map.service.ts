@@ -270,13 +270,6 @@ class MapService {
             layerKind: "search" as const,
           };
         }
-        if (instance.editingLayer) {
-          return {
-            ...instance.editingLayer,
-            ...source,
-            layerKind: "editing" as const,
-          };
-        }
         return null;
       })
       .filter((layer): layer is NonNullable<typeof layer> => layer !== null);
@@ -700,7 +693,6 @@ class MapService {
               data: {
                 displayLayerId: layer.displayLayerId,
                 searchLayerId: layer.searchLayerId,
-                editingLayerId: layer.editingLayerId,
                 mapId: newMap.id,
                 usage: layer.usage,
                 infoClickActive: layer.infoClickActive,

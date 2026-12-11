@@ -415,17 +415,12 @@ async function buildClientBaselayersForMap(
         activeLayerInstanceWhere,
       ],
     },
-    include: {
-      displayLayer: availability,
-      searchLayer: availability,
-      editingLayer: availability,
-    },
+    include: { displayLayer: availability },
     orderBy: { zIndex: "asc" },
   });
   const available: typeof instances = [];
   for (const instance of instances) {
-    const layer =
-      instance.displayLayer ?? instance.searchLayer ?? instance.editingLayer;
+    const layer = instance.displayLayer;
     if (layer !== null && (await isLayerAvailable(layer, adUser))) {
       available.push(instance);
     }

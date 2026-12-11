@@ -1657,7 +1657,9 @@ function remapLayerIdInLayerswitcherOptions(options, idMap) {
 
 /**
  * Assign sequential drawOrder indexes on layerswitcher Tool.options groups
- * layers (alphabetically by DisplayLayer name; bottom of list = 1, top = N).
+ * layers (bottom of list = 1, top = N), in the order of the map file's
+ * drawOrder (highest on top); layers with the same drawOrder (such as the
+ * default 1000) alphabetically by DisplayLayer name.
  * Runs after id remapping and before the layer trees are populated, which
  * take each map's draw order from these values.
  */
@@ -1689,15 +1691,19 @@ async function assignLayerswitcherDrawOrderIndexes() {
     }
 
     const layerIds = [];
-    const seen = new Set();
+    const sourceOrderById = new Map();
     const collect = (groups) => {
       for (const group of groups || []) {
         for (const layer of group.layers || []) {
           const id = layer?.id;
-          if (id == null || id === "" || seen.has(id)) {
+          if (id == null || id === "" || sourceOrderById.has(String(id))) {
             continue;
           }
-          seen.add(id);
+          const drawOrder = Number(layer.drawOrder);
+          sourceOrderById.set(
+            String(id),
+            Number.isFinite(drawOrder) ? drawOrder : 0
+          );
           layerIds.push(String(id));
         }
         collect(group.groups);
@@ -1710,12 +1716,14 @@ async function assignLayerswitcherDrawOrderIndexes() {
     }
 
     layerIds.sort((a, b) => {
+      const byDrawOrder = sourceOrderById.get(b) - sourceOrderById.get(a);
+      if (byDrawOrder !== 0) return byDrawOrder;
       const nameA = nameById.get(a) ?? a;
       const nameB = nameById.get(b) ?? b;
       return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
     });
 
-    // Top of alphabetic list = highest drawOrder; bottom = 1.
+    // Top of the list = highest drawOrder; bottom = 1.
     const total = layerIds.length;
     const drawOrderById = new Map(
       layerIds.map((id, index) => [id, total - index]),

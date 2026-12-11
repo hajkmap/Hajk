@@ -899,9 +899,6 @@ class LayerService {
         HajkStatusCodes.UNKNOWN_LAYER_ID
       );
     }
-    await transaction.layerInstance.deleteMany({
-      where: { editingLayerId: id },
-    });
     await transaction.editingLayer.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt, lastSavedDate: deletedAt },

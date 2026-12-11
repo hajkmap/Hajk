@@ -408,9 +408,6 @@ class ServicesService {
       }
 
       if (editingLayerIds.length > 0) {
-        await transaction.layerInstance.deleteMany({
-          where: { editingLayerId: { in: editingLayerIds } },
-        });
         await transaction.editingLayer.updateMany({
           where: { id: { in: editingLayerIds }, deletedAt: null },
           data: { deletedAt, lastSavedDate: deletedAt },

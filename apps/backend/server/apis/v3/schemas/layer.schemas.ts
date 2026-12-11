@@ -26,7 +26,6 @@ const SearchOutputFormatSchema = z.enum([
   "GML2",
   "GML32",
 ]);
-const UseTypeSchema = z.enum(["BACKGROUND", "FOREGROUND"]);
 
 const MetadataSchema = z.object({
   title: z.string().optional(),
@@ -137,36 +136,6 @@ export const LayerCreateSchema = z.object({
   force: z.boolean().optional(),
 });
 
-export const LayerInstanceCreateSchema = z
-  .object({
-    displayLayerId: z.string().min(1).optional(),
-    searchLayerId: z.string().min(1).optional(),
-    editingLayerId: z.string().min(1).optional(),
-    layerId: z.string().min(1).optional(),
-    mapId: z.number().optional(),
-    groupId: z.string().optional(),
-    usage: UseTypeSchema.optional(),
-    infoClickActive: z.boolean().default(true),
-    visibleAtStart: z.boolean().default(false),
-    zIndex: z.number().default(0),
-    options: z.record(z.string(), z.unknown()).default({}),
-  })
-  .superRefine((data, ctx) => {
-    const refs = [
-      data.displayLayerId,
-      data.searchLayerId,
-      data.editingLayerId,
-      data.layerId,
-    ].filter(Boolean);
-    if (refs.length !== 1) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          "Provide exactly one of displayLayerId, searchLayerId, editingLayerId, or layerId",
-      });
-    }
-  });
-
 export const MetadataCreateSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
@@ -226,20 +195,6 @@ export const LayerUpdateSchema = z.object({
   searchSettings: SearchSettingsSchema.optional(),
 });
 
-export const LayerInstanceUpdateSchema = z.object({
-  displayLayerId: z.string().min(1).optional(),
-  searchLayerId: z.string().min(1).optional(),
-  editingLayerId: z.string().min(1).optional(),
-  layerId: z.string().min(1).optional(),
-  mapId: z.number().optional(),
-  groupId: z.string().optional(),
-  usage: UseTypeSchema.optional(),
-  infoClickActive: z.boolean().optional(),
-  visibleAtStart: z.boolean().optional(),
-  zIndex: z.number().optional(),
-  options: z.record(z.string(), z.unknown()).optional(),
-});
-
 export const MetadataUpdateSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
@@ -269,9 +224,6 @@ export const SearchSettingsUpdateSchema = z.object({
 });
 
 export type LayerCreateInput = z.infer<typeof LayerCreateSchema>;
-export type LayerInstanceCreateInput = z.infer<
-  typeof LayerInstanceCreateSchema
->;
 export type MetadataCreateInput = z.infer<typeof MetadataCreateSchema>;
 export type InfoClickSettingsCreateInput = z.infer<
   typeof InfoClickSettingsCreateSchema
@@ -280,9 +232,6 @@ export type SearchSettingsCreateInput = z.infer<
   typeof SearchSettingsCreateSchema
 >;
 export type LayerUpdateInput = z.infer<typeof LayerUpdateSchema>;
-export type LayerInstanceUpdateInput = z.infer<
-  typeof LayerInstanceUpdateSchema
->;
 export type MetadataUpdateInput = z.infer<typeof MetadataUpdateSchema>;
 export type InfoClickSettingsUpdateInput = z.infer<
   typeof InfoClickSettingsUpdateSchema

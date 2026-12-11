@@ -390,7 +390,6 @@ model EditingLayer {
   lastSavedBy       String?
   lastSavedDate     DateTime?            @db.Timestamptz(3)
   deletedAt         DateTime?            @db.Timestamptz(3)
-  instances         LayerInstance[]
   options           Json                 @default("{}")
   /// The AD groups whose members get the layer while the backend looks users up in AD (AD_LOOKUP_ACTIVE); none means everyone.
   visibleForGroups  String[]             @default([])
@@ -407,12 +406,10 @@ model LayerInstance {
   id                String                @id @default(cuid())
   displayLayerId    String?
   searchLayerId     String?
-  editingLayerId    String?
   mapId             Int?
   groupId           String?
   displayLayer      DisplayLayer?         @relation(fields: [displayLayerId], references: [id])
   searchLayer       SearchLayer?          @relation(fields: [searchLayerId], references: [id])
-  editingLayer      EditingLayer?         @relation(fields: [editingLayerId], references: [id])
   map               Map?                  @relation(fields: [mapId], references: [id])
   group             Group?                @relation(fields: [groupId], references: [id], onDelete: Cascade)
   /// BACKGROUND for a map's background layers; search layers in groups have none.
@@ -424,7 +421,6 @@ model LayerInstance {
 
   @@index([displayLayerId])
   @@index([searchLayerId])
-  @@index([editingLayerId])
 }
 
 /// A group's content in order. Each row is either a layer
