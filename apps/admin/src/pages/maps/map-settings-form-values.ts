@@ -145,6 +145,7 @@ function buildOptionsFormValues(
     logoDark: options.logoDark ?? "/logoDark.png",
     geoserverLegendOptions: options.geoserverLegendOptions ?? "",
     crossOrigin: options.crossOrigin ?? "anonymous",
+    showInMapSelector: fromOptionFlag(options.showInMapSelector),
     mapselector: fromOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",
@@ -249,6 +250,7 @@ function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
     logoDark: toStringValue(options.logoDark, ""),
     geoserverLegendOptions: toStringValue(options.geoserverLegendOptions, ""),
     crossOrigin: toStringValue(options.crossOrigin, "anonymous"),
+    showInMapSelector: toOptionFlag(options.showInMapSelector),
     mapselector: toOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",

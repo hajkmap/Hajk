@@ -416,44 +416,6 @@ export default function LayerSwitcherRenderer({
         </FormFieldGrid>
       </FormAccordion>
 
-      {/* Map Settings */}
-      <FormAccordion title={t("tools.themeMapHeaderCaption")}>
-        <FormFieldGrid>
-          <FormFieldRow>
-            <Controller
-              name="options.dropdownThemeMaps"
-              control={control}
-              defaultValue={getOption(options, "dropdownThemeMaps", false)}
-              render={({ field }) => (
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={!!field.value}
-                      onChange={(_, checked) => field.onChange(checked)}
-                    />
-                  }
-                  label={t("tools.dropdownThemeMaps")}
-                />
-              )}
-            />
-          </FormFieldRow>
-          <FormFieldRow>
-            <Controller
-              name="options.themeMapHeaderCaption"
-              control={control}
-              defaultValue={getOption(options, "themeMapHeaderCaption", "")}
-              render={({ field }) => (
-                <TextField
-                  label={t("tools.themeMapHeaderCaption")}
-                  fullWidth
-                  {...field}
-                />
-              )}
-            />
-          </FormFieldRow>
-        </FormFieldGrid>
-      </FormAccordion>
-
       {/* Zoom Alert Settings */}
       <FormAccordion title={t("tools.otherSettings")}>
         <FormFieldGrid>

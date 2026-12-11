@@ -38,8 +38,14 @@ class PublicService {
 
     // Now let's iterate and drop everything but name and title. Also, if we're set to
     // legacy mode, we must follow the old key names.
+    // The maps listed in the map selector, as v2 listed those whose
+    // layerswitcher had dropdownThemeMaps. The admin saves flags as text.
+    const listed = maps.filter((map) => {
+      const flag = (map.options as Prisma.JsonObject)?.showInMapSelector;
+      return flag === true || flag === "true";
+    });
     const available = await onlyAvailable(
-      maps,
+      listed,
       adUser,
       (map) => `map ${map.name}`
     );

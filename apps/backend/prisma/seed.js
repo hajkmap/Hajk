@@ -516,7 +516,14 @@ async function readMapConfigAndPopulateMap(file) {
   await prisma.map.create({
     data: {
       name: file, // We use the file name as our unique map identifier
-      options: mapConfig.map, // Put all map options as-is, as JSON
+      // All map options as-is, as JSON. Whether the map is listed in the map
+      // selector was the layerswitcher's dropdownThemeMaps.
+      options: {
+        ...mapConfig.map,
+        showInMapSelector:
+          mapConfig.tools.find((t) => t.type === "layerswitcher")?.options
+            ?.dropdownThemeMaps === true,
+      },
       // Who gets the map: the AD groups the map file gives its layerswitcher.
       visibleForGroups: adGroupsOf(
         mapConfig.tools.find((t) => t.type === "layerswitcher")?.options
@@ -1337,6 +1344,9 @@ async function populateLayerTrees() {
     const options = { ...tool.options };
     delete options.groups;
     delete options.baselayers;
+    // The map's showInMapSelector and title took their place.
+    delete options.dropdownThemeMaps;
+    delete options.themeMapHeaderCaption;
     await prisma.toolInstance.update({ where: { id: tool.id }, data: { options } });
   }
 

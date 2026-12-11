@@ -833,6 +833,7 @@ export default function MapSettingsForm({
             panelTitleKeywords={settingsSearchLabels("map.extraMapControls")}
             keywords={[
               ...settingsSearchLabels(
+                "map.showInMapSelector",
                 "map.mapselector",
                 "map.mapSelectorStyle",
                 "map.mapcleaner",
@@ -846,6 +847,7 @@ export default function MapSettingsForm({
               "plugin",
             ]}
             fields={[
+              "options.showInMapSelector",
               "options.mapselector",
               "options.mapSelectorStyle",
               "options.mapcleaner",
@@ -861,6 +863,14 @@ export default function MapSettingsForm({
               <FormFieldGrid columns={1}>
                 <FormFieldRow>
                   <FormGroup sx={CHECKBOX_COLUMNS_SX}>
+                    <MapCheckboxField
+                      name="options.showInMapSelector"
+                      labelKey="map.showInMapSelector"
+                      control={control}
+                      settingsSearchTerm={settingsSearchTerm}
+                      showSettingsSearchUi={showSettingsSearchUi}
+                      getValues={getValues}
+                    />
                     <MapCheckboxField
                       name="options.mapselector"
                       labelKey="map.mapselector"

@@ -173,8 +173,6 @@ export const layerswitcherDefaults: Record<string, unknown> = {
   quickAccessTopicsInfoText: "",
   enableUserQuickAccessFavorites: false,
   userQuickAccessFavoritesInfoText: "",
-  dropdownThemeMaps: false,
-  themeMapHeaderCaption: "",
   minMaxZoomAlertOnToggleOnly: false,
   backgroundSwitcherBlack: true,
   backgroundSwitcherWhite: true,

@@ -27,15 +27,15 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | R1  | Seed stops at an unknown projection, silently      | ☑ Part 5                                   |
 | R2  | A group shared by maps gets every map's layers     | ☑ Part 5                                   |
 | R3  | Layer order in a shared group differs per map      | ☐ minor                                    |
-| R4  | MapSwitcher lists every map                        | ☐ v2 listed `dropdownThemeMaps` only       |
-| R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ (this commit)                            |
-| R6  | `legend` lost on some layers                       | ☑ (this commit)                            |
+| R4  | MapSwitcher lists every map                        | ☑ (this commit)                            |
+| R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ Part 7                                   |
+| R6  | `legend` lost on some layers                       | ☑ Part 7                                   |
 | M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                        |
 | M2  | `map.measurementMethod` missing in v3              | ☐ add                                      |
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                    |
-| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used             |
+| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☑ (this commit)                            |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -272,9 +272,13 @@ Seeded and compared on `default`.
 - R3 ☐ When maps order a shared group's layers or subgroups differently, the
   first map read decides (`default`: 3 groups). Could be done with HIDE + ADD
   exceptions; minor.
-- R4 ☐ MapSwitcher (`userSpecificMaps`): v2 listed only maps whose
-  layerswitcher has `dropdownThemeMaps: true` (33 of 70), v3 lists every map.
-  Needs a map-level setting; do it with M4.
+- R4 ☑ MapSwitcher (`userSpecificMaps`): v2 listed only maps whose
+  layerswitcher has `dropdownThemeMaps: true` (33 of 70), v3 listed every
+  map. Fixed with M4: a map setting `showInMapSelector` (Map.options; admin:
+  map settings, "Show this map in the map selector"), which the seed takes
+  from `dropdownThemeMaps`. `/public` lists only those maps, with the map's
+  title. The layerswitcher's `dropdownThemeMaps` and `themeMapHeaderCaption`
+  are gone from the admin's layerswitcher form and the seeded tool.
 - R5 ☑ `layersInfo[].labelStyle` (41 sublayers on `default`) wasn't seeded
   or sent, nor a layer's own `hasLabelStyle`: Client's label toggle
   (`utils/labelStyle.js`) used the wrong style or was gone. Fixed: the seed
@@ -300,8 +304,9 @@ Seeded and compared on `default`.
 
 ## Harmless or intended (no action)
 
-- M4 ☐ MapSwitcher title: v2 took the layerswitcher's `themeMapHeaderCaption`
+- M4 ☑ MapSwitcher title: v2 took the layerswitcher's `themeMapHeaderCaption`
   ("Standardkartan"), v3 takes the map title ("Hajk - open source webGIS").
+  Done with R4: the layerswitcher no longer has `themeMapHeaderCaption`.
   > _JW comment:_ This has always been a bug and we are finally about to fix it. `themeMapHeaderCaption` should be removed and map's title should be what's shown in the Map Switcher.
 - All layers have new layer ids (cuids). That's expected and they are consistent within the response; see 1c/1d for links.
 - Defaults filled in for options the source didn't have (layer fields such as
