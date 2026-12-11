@@ -21,21 +21,21 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
 | 2   | InfoDialog has no content                          | ☑ Part 2                                   |
 | 3   | Layer info is lost                                 | ☑ Part 3                                   |
-| 4   | Per-layer settings merged into service             | ☑ (this commit)                            |
+| 4   | Per-layer settings merged into service             | ☑ Part 6                                   |
 | 5   | Shared tools keep first map's options              | ☑ Part 4                                   |
 | 6   | Every map gets every search/edit layer             | ☑ Part 4                                   |
-| R1  | Seed stops at an unknown projection, silently      | ☑ (this commit)                            |
-| R2  | A group shared by maps gets every map's layers     | ☑ (this commit)                            |
+| R1  | Seed stops at an unknown projection, silently      | ☑ Part 5                                   |
+| R2  | A group shared by maps gets every map's layers     | ☑ Part 5                                   |
 | R3  | Layer order in a shared group differs per map      | ☐ minor                                    |
 | R4  | MapSwitcher lists every map                        | ☐ v2 listed `dropdownThemeMaps` only       |
-| R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☐ must (label toggle in Client)            |
-| R6  | `legend` lost on some layers                       | ☐ check                                    |
+| R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ (this commit)                            |
+| R6  | `legend` lost on some layers                       | ☑ (this commit)                            |
 | M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                        |
 | M2  | `map.measurementMethod` missing in v3              | ☐ add                                      |
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                    |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used             |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → R5, R6 → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -275,10 +275,17 @@ Seeded and compared on `default`.
 - R4 ☐ MapSwitcher (`userSpecificMaps`): v2 listed only maps whose
   layerswitcher has `dropdownThemeMaps: true` (33 of 70), v3 lists every map.
   Needs a map-level setting; do it with M4.
-- R5 ☐ `layersInfo[].labelStyle` (41 sublayers on `default`) and
-  `hasLabelStyle` aren't seeded or sent: Client's label toggle
-  (`utils/labelStyle.js`) is gone.
-- R6 ☐ `legend` lost on 3 layers of `default` (v2 has a url, v3 ""). Check.
+- R5 ☑ `layersInfo[].labelStyle` (41 sublayers on `default`) wasn't seeded
+  or sent, nor a layer's own `hasLabelStyle`: Client's label toggle
+  (`utils/labelStyle.js`) used the wrong style or was gone. Fixed: the seed
+  keeps `labelStyle` in the sublayer's row (InfoClickSettings.options) and
+  puts a one-sublayer layer's `hasLabelStyle` on that sublayer, where the
+  admin keeps it; the translator sends both. The admin's sublayer dialog has
+  a "Label style" select under "Has label style" (empty: the sublayer's name
+  plus `_labels`, as before).
+- R6 ☑ `legend` was lost on 3 layers of `default`: the translator sent `""`
+  for every WMS layer instead of the layer's legend (admin: display tab). It
+  now sends `legendUrl`; without one, Client still asks the WMS.
 - Harmless: 17 ids in tool options name layers that layers.json doesn't have
   (dangling in v2 too); WMTS `capabilitiesUrl`, `content`, `date` and
   `layersInfo[].styles` aren't sent (Client doesn't read them for these).

@@ -113,11 +113,19 @@ const infoClickRowFromLayersInfo = (row, fallbackDefinition) => {
       ? { searchGeometryField: row.searchGeometryField }
       : {}),
     ...(row.hasLabelStyle === true ? { hasLabelStyle: true } : {}),
+    ...(textOrUndefined(row.labelStyle) ? { labelStyle: row.labelStyle } : {}),
   };
 };
 
 /** WMS: one entry per sublayer, stored on InfoClickSettings.options. */
-const infoClickOptionsFromLayer = (layer, selectedLayers) => {
+const infoClickOptionsFromLayer = (layer, selectedLayers) =>
+  withLayerLabelStyle(
+    layer,
+    selectedLayers,
+    infoClickRowsFromLayer(layer, selectedLayers)
+  );
+
+const infoClickRowsFromLayer = (layer, selectedLayers) => {
   const fallback = textOrUndefined(layer.infobox);
   const rows = Array.isArray(layer.layersInfo) ? layer.layersInfo : [];
   if (rows.length === 0) {
@@ -133,6 +141,30 @@ const infoClickOptionsFromLayer = (layer, selectedLayers) => {
   return rows
     .map((row) => infoClickRowFromLayersInfo(row, fallback))
     .filter((row) => row != null);
+};
+
+/**
+ * An older layers.json sets `hasLabelStyle` on a layer with one sublayer
+ * instead of on the sublayer, which is where v3 keeps it.
+ */
+const withLayerLabelStyle = (layer, selectedLayers, rows) => {
+  if (layer.hasLabelStyle !== true || selectedLayers.length !== 1) return rows;
+  const [id] = selectedLayers;
+  if (rows.some((row) => row.id === id)) {
+    return rows.map((row) =>
+      row.id === id ? { ...row, hasLabelStyle: true } : row
+    );
+  }
+  return [
+    ...rows,
+    {
+      id,
+      caption: "",
+      style: "",
+      active: layer.queryable !== false,
+      hasLabelStyle: true,
+    },
+  ];
 };
 
 // Known plugin types available in the client. Each Tool instance references

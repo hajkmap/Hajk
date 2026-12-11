@@ -123,6 +123,7 @@ function toClientLayerInfoRow(
     searchOutputFormat: row.searchOutputFormat,
     searchGeometryField: row.searchGeometryField,
     hasLabelStyle: row.hasLabelStyle === true ? true : undefined,
+    labelStyle: text(row.labelStyle) || undefined,
     format: typeof row.format === "string" ? row.format : undefined,
     sortProperty: row.sortProperty,
     sortMethod: row.sortMethod,
@@ -192,6 +193,11 @@ function buildLayersInfoArray(
       searchPropertyName: row.searchPropertyName,
       searchOutputFormat: row.searchOutputFormat,
       searchGeometryField: row.searchGeometryField,
+      hasLabelStyle: row.hasLabelStyle === true ? true : undefined,
+      labelStyle:
+        typeof row.labelStyle === "string" && row.labelStyle !== ""
+          ? row.labelStyle
+          : undefined,
       format: typeof row.format === "string" ? row.format : undefined,
       sortProperty: row.sortProperty,
       sortMethod: row.sortMethod,
@@ -556,7 +562,8 @@ function appendDisplayLayer(
       owner: metadata?.owner ?? "",
       date: layer.lastSavedDate ? String(layer.lastSavedDate.getTime()) : "",
       content: "",
-      legend: "",
+      // The layer's own legend; without one, Client asks the WMS for it.
+      legend: layer.legendUrl ?? "",
       legendIcon: layer.legendIconUrl ?? "",
       projection: svc.projection ?? "",
       workspace: svc.workspace ?? "",

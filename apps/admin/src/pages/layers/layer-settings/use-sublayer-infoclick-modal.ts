@@ -83,6 +83,7 @@ export function useSublayerInfoClickModal({
     legendIcon: text("legendIcon"),
     style: text("style"),
     hasLabelStyle: row.hasLabelStyle === true,
+    labelStyle: text("labelStyle"),
     infoclickIcon: text("infoclickIcon"),
     searchDisplayName: text("searchDisplayName"),
     secondaryLabelFields: text("secondaryLabelFields"),

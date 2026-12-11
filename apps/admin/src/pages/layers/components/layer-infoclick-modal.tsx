@@ -30,8 +30,10 @@ export interface LayerInfoClickModalValues {
   legendUrl?: string;
   legendIcon?: string;
   style?: string;
-  /** The service has a style named like this sublayer plus `_labels`. */
+  /** The service has a style with labels for this sublayer. */
   hasLabelStyle?: boolean;
+  /** That style's name; empty means the sublayer's name plus `_labels`. */
+  labelStyle?: string;
   infoclickIcon?: string;
   searchDisplayName?: string;
   secondaryLabelFields?: string;
@@ -68,6 +70,7 @@ const toFormValues = (values?: LayerInfoClickModalValues): FormValues => ({
   legendIcon: values?.legendIcon ?? "",
   style: values?.style ?? "",
   hasLabelStyle: values?.hasLabelStyle === true,
+  labelStyle: values?.labelStyle ?? "",
   infoclickIcon: values?.infoclickIcon ?? "",
   searchDisplayName: values?.searchDisplayName ?? "",
   secondaryLabelFields: values?.secondaryLabelFields ?? "",
@@ -109,6 +112,7 @@ export default function LayerInfoClickModal({
     if (open) reset(toFormValues(initialValuesRef.current));
   }, [open, layerName, reset]);
 
+  const hasLabelStyle = useWatch({ control, name: "hasLabelStyle" });
   const legendUrl = useWatch({ control, name: "legendUrl" }).trim();
   const legendIcon = useWatch({ control, name: "legendIcon" }).trim();
   const layerLegend = layerLegendUrl.trim();
@@ -211,6 +215,47 @@ export default function LayerInfoClickModal({
                   )}
                 />
               </Grid>
+              {hasLabelStyle && (
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Controller
+                    name="labelStyle"
+                    control={control}
+                    render={({ field }) => {
+                      const fallback = `${layerName}_labels`;
+                      const value = field.value ?? "";
+                      // A saved style the service doesn't list stays selectable.
+                      const styles = availableStyles.some(
+                        (s) => s.name === value,
+                      )
+                        ? availableStyles
+                        : value
+                          ? [...availableStyles, { name: value }]
+                          : availableStyles;
+                      return (
+                        <SelectWithHelp
+                          labelKey="layers.labelStyle"
+                          helpKey="layers.help.labelStyle"
+                          {...field}
+                          displayEmpty
+                          value={value}
+                          renderValue={(selected) =>
+                            selected === "" ? fallback : String(selected)
+                          }
+                        >
+                          <MenuItem value="">{fallback}</MenuItem>
+                          {styles
+                            .filter((s) => s.name !== fallback)
+                            .map((s) => (
+                              <MenuItem key={s.name} value={s.name}>
+                                {s.name}
+                              </MenuItem>
+                            ))}
+                        </SelectWithHelp>
+                      );
+                    }}
+                  />
+                </Grid>
+              )}
             </Grid>
           </FormPanel>
 
