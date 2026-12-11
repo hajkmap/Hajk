@@ -14,6 +14,9 @@ import { SketchPicker } from "react-color";
 import { Tool } from "../../../api/tools";
 import { searchDefaults } from "./tool-option-defaults";
 import { GroupsOption } from "./tool-option-fields";
+import ToolLayersPicker from "../components/tool-layers-picker";
+import { toolLayersOf, searchSourcesOf } from "./tool-option-parsers";
+import SearchSourcesPicker from "../components/search-sources-picker";
 
 interface SearchRendererProps {
   tool: Tool;
@@ -159,6 +162,36 @@ export default function SearchRenderer({
           <GroupsOption control={control} />
         </FormFieldGrid>
       </FormPanel>
+
+      <FormAccordion title={t("tools.search.layers")} defaultExpanded>
+        <Controller
+          name="options.layers"
+          control={control}
+          render={({ field }) => (
+            <ToolLayersPicker
+              layerKind="search"
+              value={toolLayersOf(field.value)}
+              onChange={field.onChange}
+              hint={t("tools.search.layersHint")}
+              emptyText={t("tools.search.noLayers")}
+              loadFailedText={t("tools.search.layersLoadFailed")}
+            />
+          )}
+        />
+      </FormAccordion>
+
+      <FormAccordion title={t("tools.search.sources")}>
+        <Controller
+          name="options.selectedSources"
+          control={control}
+          render={({ field }) => (
+            <SearchSourcesPicker
+              value={searchSourcesOf(field.value)}
+              onChange={field.onChange}
+            />
+          )}
+        />
+      </FormAccordion>
 
       <FormAccordion title={t("tools.search.spatialSettings")}>
         <FormFieldGrid>

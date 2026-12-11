@@ -15,7 +15,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | #   | Item                                               | Status                                     |
 | --- | -------------------------------------------------- | ------------------------------------------ |
 | 1   | Layer ids in tool options                          | ☑ `68110bfdf`                              |
-| 1b  | Search tool without `layers`; no `selectedSources` | ◐ backend done; admin needs a layer picker |
+| 1b  | Search tool without `layers`; no `selectedSources` | ☑ (this commit)                            |
 | 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                     |
 | 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias            |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
@@ -30,15 +30,15 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | R4  | MapSwitcher lists every map                        | ☑ Part 8                                   |
 | R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ Part 7                                   |
 | R6  | `legend` lost on some layers                       | ☑ Part 7                                   |
-| M1  | `map.logo` lost its leading `/`                    | ☑ (this commit)                            |
-| M2  | `map.measurementMethod` missing in v3              | ☑ (this commit)                            |
-| M3  | `internalLayerName` sent to Client                 | ☑ (this commit)                            |
+| M1  | `map.logo` lost its leading `/`                    | ☑ Part 9                                   |
+| M2  | `map.measurementMethod` missing in v3              | ☑ Part 9                                   |
+| M3  | `internalLayerName` sent to Client                 | ☑ Part 9                                   |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☑ Part 8                                   |
-| A1  | Admin can't edit a map's title                     | ☑ (this commit)                            |
-| A2  | Layer `description` is never shown                 | ☑ (this commit): removed                   |
-| A3  | Service type looks editable                        | ☑ (this commit)                            |
+| A1  | Admin can't edit a map's title                     | ☑ Part 9                                   |
+| A2  | Layer `description` is never shown                 | ☑ Part 9: removed                          |
+| A3  | Service type looks editable                        | ☑ Part 9                                   |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -79,12 +79,17 @@ A database seeded before `68110bfdf` must be seeded again.
 
 > _JW comment:_ All followups, b-e, are important to fix.
 
-- 1b ◐ A search tool made in the new admin has no `layers` option (the form has
+- 1b ☑ A search tool made in the new admin has no `layers` option (the form has
   no layer picker). Client's `overrideGlobalSearchConfig` calls `.find` on it
   and would crash. **Backend done** (with 6): the translator gives Client
-  `layers: []` then. **Still open (admin):** the search form needs a picker for
-  its search layers (`layers`, like edit's `activeServices`) and for
-  `selectedSources` (WMS layers as search sources).
+  `layers: []` then. **Admin done:** the search form has two pickers:
+  - "Search layers" (`layers`): search layers, each with its groups, like
+    edit's `activeServices` (the same component, `tool-layers-picker.tsx`).
+  - "WMS layers as search sources" (`selectedSources`): display layers of
+    WMS services. Client searches their sublayers through each sublayer's
+    search url and fields, on maps that have the layer.
+
+  New search tools start with both empty.
 - 1c ☐ Map links that name layers (`l=`/`gl=` in documenthandler documents and
   menus, infoclick templates, links on other sites) still hold layers.json ids.
 - 1d ☐ Saved state in users' browsers (bookmarks, favorites) holds old ids.
@@ -254,7 +259,7 @@ Follow-ups (☐):
   `map.service.ts`, which now show a search/editing layer as unused on every
   map. Usage should come from the tools that name the layer; then remove the
   map-level ones.
-- The admin's search form needs its layer picker (1b).
+- ☑ The admin's search form needs its layer picker (1b).
 
 ## Found with the real App_Data (70 maps, 2 700 layers)
 

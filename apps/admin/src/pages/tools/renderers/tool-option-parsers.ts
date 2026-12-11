@@ -66,3 +66,42 @@ export function optionId(value: unknown): string | null {
     ? String(value)
     : null;
 }
+
+/** A layer of a tool instance, and the groups that may use it there. */
+export interface ToolLayer {
+  id: string;
+  visibleForGroups?: string[];
+}
+
+/**
+ * A tool option that lists layers (search `layers`, edit `activeServices`),
+ * read leniently: old configs also give bare ids.
+ */
+export function toolLayersOf(value: unknown): ToolLayer[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item === "string" || typeof item === "number") {
+      return [{ id: String(item), visibleForGroups: [] }];
+    }
+    if (!item || typeof item !== "object") return [];
+    const layer = item as { id?: unknown; visibleForGroups?: unknown };
+    const id = optionId(layer.id);
+    if (id === null) return [];
+    return [
+      {
+        id,
+        visibleForGroups: Array.isArray(layer.visibleForGroups)
+          ? layer.visibleForGroups.map(String)
+          : [],
+      },
+    ];
+  });
+}
+
+/** The search tool's `selectedSources`: ids of WMS display layers. */
+export function searchSourcesOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((id) => typeof id === "string" || typeof id === "number")
+    .map(String);
+}

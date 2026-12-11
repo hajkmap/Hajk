@@ -245,6 +245,8 @@ export const routingDefaults: Record<string, unknown> = {
 
 // Used as the isDirty baseline in settings.tsx.
 export const searchDefaults: Record<string, unknown> = {
+  layers: [],
+  selectedSources: [],
   searchInfoText: "",
   maxHitsPerDataset: 1000,
   autoSearchDelay: 500,

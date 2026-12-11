@@ -1463,6 +1463,13 @@
       "titleHelp": "The tool's title that users see on the map.",
       "internalNameHelp": "Only shown in admin. Tells the tool apart from others of the same type.",
       "search": {
+        "layers": "Search layers",
+        "layersHint": "Pick the search layers the tool searches. Every map with this tool gets them.",
+        "noLayers": "There are no search layers. Add them under Services and layers.",
+        "layersLoadFailed": "Could not load the layers.",
+        "sources": "WMS layers as search sources",
+        "sourcesHint": "Pick WMS layers whose sublayers the tool searches as well, through each sublayer's search url and fields. They are searched on maps that have the layer.",
+        "noSources": "There are no WMS layers.",
         "infoText": "Information text",
         "infoTextPlaceholder": "Enter information text...",
         "maxHitsPerDataset": "Max hits per dataset",

@@ -1849,6 +1849,13 @@
         "transformationInverseAxis": "Inverterad"
       },
       "search": {
+        "layers": "Söklager",
+        "layersHint": "Välj de söklager som verktyget söker i. Alla kartor med verktyget får dem.",
+        "noLayers": "Det finns inga söklager. Lägg till dem under Tjänster och lager.",
+        "layersLoadFailed": "Kunde inte hämta lagren.",
+        "sources": "WMS-lager som sökkällor",
+        "sourcesHint": "Välj WMS-lager vars underlager verktyget också söker i, via varje underlagers sök-url och sökfält. De söks i på kartor som har lagret.",
+        "noSources": "Det finns inga WMS-lager.",
         "infoText": "Infotext i sökfältet",
         "infoTextPlaceholder": "Ange informationstext...",
         "maxHitsPerDataset": "Max antal sökträffar per dataset",
