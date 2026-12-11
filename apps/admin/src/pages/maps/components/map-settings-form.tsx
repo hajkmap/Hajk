@@ -555,6 +555,8 @@ export default function MapSettingsForm({
               "projection.code",
               "projections",
               "options.measurementMethod",
+              "options.measurementWfs",
+              "options.measurementWfsDeriveUrl",
               "options.zoom",
               "options.maxZoom",
               "options.minZoom",
@@ -672,6 +674,26 @@ export default function MapSettingsForm({
                   </FormFieldRow>
                 </SettingsSearchField>
                 <FormFieldRow fullWidth>
+                  <FormGroup sx={CHECKBOX_COLUMNS_SX}>
+                    <MapCheckboxField
+                      name="options.measurementWfs"
+                      labelKey="map.measurementWfs"
+                      control={control}
+                      settingsSearchTerm={settingsSearchTerm}
+                      showSettingsSearchUi={showSettingsSearchUi}
+                      getValues={getValues}
+                    />
+                    <MapCheckboxField
+                      name="options.measurementWfsDeriveUrl"
+                      labelKey="map.measurementWfsDeriveUrl"
+                      control={control}
+                      settingsSearchTerm={settingsSearchTerm}
+                      showSettingsSearchUi={showSettingsSearchUi}
+                      getValues={getValues}
+                    />
+                  </FormGroup>
+                </FormFieldRow>
+                <FormFieldRow fullWidth>
                   {usesZoomFields ? (
                     <FormFieldGrid columns={4}>
                       <MapTextField
@@ -758,6 +780,7 @@ export default function MapSettingsForm({
                 "map.constrainResolutionMobile",
                 "map.enableDownloadLink",
                 "map.enableAppStateInHash",
+                "map.replaceAppStateInHash",
                 "map.confirmOnWindowClose",
                 "map.logoLight",
                 "map.logoDark",
@@ -774,6 +797,7 @@ export default function MapSettingsForm({
               "options.constrainResolutionMobile",
               "options.enableDownloadLink",
               "options.enableAppStateInHash",
+              "options.replaceAppStateInHash",
               "options.confirmOnWindowClose",
               "options.logoLight",
               "options.logoDark",
@@ -822,6 +846,14 @@ export default function MapSettingsForm({
                     <MapCheckboxField
                       name="options.enableAppStateInHash"
                       labelKey="map.enableAppStateInHash"
+                      control={control}
+                      settingsSearchTerm={settingsSearchTerm}
+                      showSettingsSearchUi={showSettingsSearchUi}
+                      getValues={getValues}
+                    />
+                    <MapCheckboxField
+                      name="options.replaceAppStateInHash"
+                      labelKey="map.replaceAppStateInHash"
                       control={control}
                       settingsSearchTerm={settingsSearchTerm}
                       showSettingsSearchUi={showSettingsSearchUi}
@@ -1275,6 +1307,8 @@ export default function MapSettingsForm({
               "map.drawerTitle",
               "map.drawerButtonTitle",
               "map.drawerButtonIcon",
+              "map.linkInDrawerText",
+              "map.linkInDrawerHref",
             ),
             "drawer",
             "panel",
@@ -1289,6 +1323,9 @@ export default function MapSettingsForm({
             "options.drawerTitle",
             "options.drawerButtonTitle",
             "options.drawerButtonIcon",
+            "options.linkInDrawer.text",
+            "options.linkInDrawer.href",
+            "options.linkInDrawer.newWindow",
           ]}
           allValues={searchValues}
           searchTerm={settingsSearchTerm}
@@ -1380,6 +1417,34 @@ export default function MapSettingsForm({
                   />
                 </FormFieldRow>
               </SettingsSearchField>
+              <MapTextField
+                name="options.linkInDrawer.text"
+                labelKey="map.linkInDrawerText"
+                register={register}
+                settingsSearchTerm={settingsSearchTerm}
+                searchValues={searchValues}
+                synonyms={["link", "länk"]}
+                newRow
+              />
+              <MapTextField
+                name="options.linkInDrawer.href"
+                labelKey="map.linkInDrawerHref"
+                register={register}
+                settingsSearchTerm={settingsSearchTerm}
+                searchValues={searchValues}
+                synonyms={["link", "länk", "url"]}
+                placeholder="https://"
+              />
+              <FormFieldRow fullWidth>
+                <MapCheckboxField
+                  name="options.linkInDrawer.newWindow"
+                  labelKey="map.linkInDrawerNewWindow"
+                  control={control}
+                  settingsSearchTerm={settingsSearchTerm}
+                  showSettingsSearchUi={showSettingsSearchUi}
+                  getValues={getValues}
+                />
+              </FormFieldRow>
             </FormFieldGrid>
           </FormPanel>
         </SearchablePanel>

@@ -112,6 +112,17 @@ function toJsonArray(value: unknown): unknown[] | undefined {
   return undefined;
 }
 
+/** A link in the side panel: shown only with both its text and href. */
+function linkInDrawerOf(
+  value: unknown
+): { text: string; href: string; newWindow: boolean } | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const text = toStringOrUndefined(value.text);
+  const href = toStringOrUndefined(value.href);
+  if (!text || !href) return undefined;
+  return { text, href, newWindow: toBoolOrUndefined(value.newWindow) === true };
+}
+
 /**
  * Stored map `options` use the keys of the client's map config, see
  * `App_Data/map_1.json`. Values may be typed, as in that file, or text, as Admin
@@ -141,6 +152,9 @@ function translateMapOptionsToClient(
     zoom: toNumber(options.zoom),
     measurementMethod:
       options.measurementMethod === "sphere" ? "sphere" : "planar",
+    // Measure a clicked feature's full geometry, fetched by WFS.
+    measurementWfs: toBoolOrUndefined(options.measurementWfs),
+    measurementWfsDeriveUrl: toBoolOrUndefined(options.measurementWfsDeriveUrl),
     minZoom: toNumber(options.minZoom),
     maxZoom: toNumber(options.maxZoom),
     constrainOnlyCenter: toBoolOrUndefined(options.constrainOnlyCenter),
@@ -173,6 +187,7 @@ function translateMapOptionsToClient(
     showRecentlyUsedPlugins: toBoolOrUndefined(options.showRecentlyUsedPlugins),
     enableDownloadLink: toBoolOrUndefined(options.enableDownloadLink),
     enableAppStateInHash: toBoolOrUndefined(options.enableAppStateInHash),
+    replaceAppStateInHash: toBoolOrUndefined(options.replaceAppStateInHash),
     confirmOnWindowClose: toBoolOrUndefined(options.confirmOnWindowClose),
 
     // Side panel / drawer
@@ -184,6 +199,7 @@ function translateMapOptionsToClient(
     drawerTitle: toStringOrUndefined(options.drawerTitle),
     drawerButtonTitle: toStringOrUndefined(options.drawerButtonTitle),
     drawerButtonIcon: toStringOrUndefined(options.drawerButtonIcon),
+    linkInDrawer: linkInDrawerOf(options.linkInDrawer),
 
     // Interactions
     altShiftDragRotate: toBoolOrUndefined(options.altShiftDragRotate),

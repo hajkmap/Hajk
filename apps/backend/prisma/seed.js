@@ -628,7 +628,8 @@ function legacyServiceFields(type, layer) {
     serverType: toServerType(layer.serverType, type),
     version: layer.version || undefined,
     getMapUrl: textOrUndefined(layer.customGetMapUrl),
-    projection: layer.projection || DEFAULT_PROJECTION_CODE,
+    // None: the layer is drawn in the map's projection.
+    projection: layer.projection || undefined,
   };
 }
 
@@ -640,7 +641,7 @@ const serviceKey = (fields) =>
     fields.serverType,
     fields.version ?? null,
     fields.getMapUrl ?? null,
-    fields.projection,
+    fields.projection ?? null,
   ]);
 
 /**
@@ -742,9 +743,15 @@ async function readAndPopulateLayers() {
           ...service,
           name: generateRandomName(),
           metadata: { create: { owner: owner, created: new Date() } },
-          projection: {
-            connect: { code: await serviceProjectionCode(projection) },
-          },
+          // A layer without a projection is drawn in the map's: its service
+          // gets none.
+          ...(projection
+            ? {
+                projection: {
+                  connect: { code: await serviceProjectionCode(projection) },
+                },
+              }
+            : {}),
         },
       });
       serviceIdByKey.set(key, created.id);

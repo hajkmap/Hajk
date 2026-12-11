@@ -117,6 +117,7 @@ function buildOptionsFormValues(
   options: Record<string, unknown>,
 ): Record<string, unknown> {
   const colors = toRecord(options.colors);
+  const linkInDrawer = toRecord(options.linkInDrawer);
   const zoomOptions = {
     zoom: asText(options.zoom) ?? "1.33",
     maxZoom: asText(options.maxZoom) ?? "8",
@@ -140,6 +141,7 @@ function buildOptionsFormValues(
     ),
     enableDownloadLink: fromOptionFlag(options.enableDownloadLink),
     enableAppStateInHash: fromOptionFlag(options.enableAppStateInHash),
+    replaceAppStateInHash: fromOptionFlag(options.replaceAppStateInHash),
     confirmOnWindowClose: fromOptionFlag(options.confirmOnWindowClose),
     logoLight: options.logoLight ?? options.logo ?? "/logoLight.png",
     logoDark: options.logoDark ?? "/logoDark.png",
@@ -149,6 +151,8 @@ function buildOptionsFormValues(
     title: asText(options.title) ?? "",
     measurementMethod:
       options.measurementMethod === "sphere" ? "sphere" : "planar",
+    measurementWfs: fromOptionFlag(options.measurementWfs),
+    measurementWfsDeriveUrl: fromOptionFlag(options.measurementWfsDeriveUrl),
     mapselector: fromOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",
@@ -181,6 +185,11 @@ function buildOptionsFormValues(
     drawerTitle: options.drawerTitle ?? "Kartverktyg",
     drawerButtonTitle: options.drawerButtonTitle ?? "Kartverktyg",
     drawerButtonIcon: options.drawerButtonIcon ?? "MapIcon",
+    linkInDrawer: {
+      text: asText(linkInDrawer.text) ?? "",
+      href: asText(linkInDrawer.href) ?? "",
+      newWindow: fromOptionFlag(linkInDrawer.newWindow),
+    },
     showCookieNotice: fromOptionFlag(options.showCookieNotice),
     cookieUse3dPart: fromOptionFlag(options.cookieUse3dPart),
     showCookieNoticeButton: fromOptionFlag(options.showCookieNoticeButton),
@@ -225,6 +234,7 @@ export function buildMapSettingsFormValues(map: MapRecord): FieldValues {
 function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
   const options = getFormOptions(data);
   const colors = toRecord(options.colors);
+  const linkInDrawer = toRecord(options.linkInDrawer);
   const projectionCode = getProjectionCode(data);
 
   return {
@@ -248,6 +258,7 @@ function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
     constrainResolutionMobile: toOptionFlag(options.constrainResolutionMobile),
     enableDownloadLink: toOptionFlag(options.enableDownloadLink),
     enableAppStateInHash: toOptionFlag(options.enableAppStateInHash),
+    replaceAppStateInHash: toOptionFlag(options.replaceAppStateInHash),
     confirmOnWindowClose: toOptionFlag(options.confirmOnWindowClose),
     logoLight: toStringValue(options.logoLight, "/logoLight.png"),
     logoDark: toStringValue(options.logoDark, ""),
@@ -257,6 +268,8 @@ function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
     title: toStringValue(options.title, ""),
     measurementMethod:
       options.measurementMethod === "sphere" ? "sphere" : "planar",
+    measurementWfs: toOptionFlag(options.measurementWfs),
+    measurementWfsDeriveUrl: toOptionFlag(options.measurementWfsDeriveUrl),
     mapselector: toOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",
@@ -289,6 +302,16 @@ function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
     drawerTitle: toStringValue(options.drawerTitle, "Kartverktyg"),
     drawerButtonTitle: toStringValue(options.drawerButtonTitle, "Kartverktyg"),
     drawerButtonIcon: toStringValue(options.drawerButtonIcon, "MapIcon"),
+    // A link in the side panel; none without its text and address.
+    linkInDrawer:
+      toStringValue(linkInDrawer.text, "") &&
+      toStringValue(linkInDrawer.href, "")
+        ? {
+            text: toStringValue(linkInDrawer.text, ""),
+            href: toStringValue(linkInDrawer.href, ""),
+            newWindow: toOptionFlag(linkInDrawer.newWindow),
+          }
+        : undefined,
     showCookieNotice: toOptionFlag(options.showCookieNotice),
     cookieUse3dPart: toOptionFlag(options.cookieUse3dPart),
     showCookieNoticeButton: toOptionFlag(options.showCookieNoticeButton),

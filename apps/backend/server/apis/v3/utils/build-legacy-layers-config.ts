@@ -48,12 +48,27 @@ function getOptionsRecord(options: Prisma.JsonValue): Record<string, unknown> {
   return {};
 }
 
+/**
+ * A list of field names as the client reads it: comma-separated without
+ * spaces. The client splits on "," and doesn't trim, so "a, b" would name a
+ * field " b". The seed and the admin may store "a, b".
+ */
 function clientFieldList(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) {
-    return value.filter((item) => typeof item === "string").join(",");
-  }
-  return "";
+  const items =
+    typeof value === "string"
+      ? value.split(",")
+      : Array.isArray(value)
+        ? value.filter((item) => typeof item === "string")
+        : [];
+  return items
+    .map((item: string) => item.trim())
+    .filter((item: string) => item.length > 0)
+    .join(",");
+}
+
+/** clientFieldList for a string; anything else as it is. */
+function clientFieldListIfText(value: unknown): unknown {
+  return typeof value === "string" ? clientFieldList(value) : value;
 }
 
 /** A single layers.json string. Numbers are kept so a stored `0` or `3` is not dropped. */
@@ -114,12 +129,15 @@ function toClientLayerInfoRow(
     style: text(row.style),
     queryable,
     infoclickIcon: text(row.icon) || text(row.infoclickIcon),
-    searchDisplayName: text(row.displayFields) || text(row.searchDisplayName),
-    secondaryLabelFields: text(row.secondaryLabelFields),
-    searchShortDisplayName:
-      text(row.shortDisplayFields) || text(row.searchShortDisplayName),
+    searchDisplayName: clientFieldList(
+      text(row.displayFields) || text(row.searchDisplayName)
+    ),
+    secondaryLabelFields: clientFieldList(row.secondaryLabelFields),
+    searchShortDisplayName: clientFieldList(
+      text(row.shortDisplayFields) || text(row.searchShortDisplayName)
+    ),
     searchUrl: row.searchUrl,
-    searchPropertyName: row.searchPropertyName,
+    searchPropertyName: clientFieldListIfText(row.searchPropertyName),
     searchOutputFormat: row.searchOutputFormat,
     searchGeometryField: row.searchGeometryField,
     hasLabelStyle: row.hasLabelStyle === true ? true : undefined,
@@ -186,11 +204,11 @@ function buildLayersInfoArray(
       queryable: typeof row.queryable === "boolean" ? row.queryable : false,
       infoclickIcon:
         typeof row.infoclickIcon === "string" ? row.infoclickIcon : "",
-      searchDisplayName: row.searchDisplayName,
-      secondaryLabelFields: row.secondaryLabelFields,
-      searchShortDisplayName: row.searchShortDisplayName,
+      searchDisplayName: clientFieldListIfText(row.searchDisplayName),
+      secondaryLabelFields: clientFieldListIfText(row.secondaryLabelFields),
+      searchShortDisplayName: clientFieldListIfText(row.searchShortDisplayName),
       searchUrl: row.searchUrl,
-      searchPropertyName: row.searchPropertyName,
+      searchPropertyName: clientFieldListIfText(row.searchPropertyName),
       searchOutputFormat: row.searchOutputFormat,
       searchGeometryField: row.searchGeometryField,
       hasLabelStyle: row.hasLabelStyle === true ? true : undefined,
@@ -300,7 +318,9 @@ function appendSearchLayerToWfs(
     caption: searchLayer.name,
     url: svc.url,
     layers: selected,
-    searchFields: searchLayer.searchFields,
+    searchFields: searchLayer.searchFields
+      .map((field) => field.trim())
+      .filter((field) => field.length > 0),
     infobox: infClick?.definition || "",
     aliasDict: searchLayer.aliasDict ?? "",
     displayFields: commaFields(infClick?.displayFields),

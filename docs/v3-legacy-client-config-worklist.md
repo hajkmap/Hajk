@@ -30,7 +30,10 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | R4  | MapSwitcher lists every map                        | ☑ Part 8                                   |
 | R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ Part 7                                   |
 | R6  | `legend` lost on some layers                       | ☑ Part 7                                   |
-| R7  | Draw order replaced by alphabetical order          | ☑ (this commit)                            |
+| R7  | Draw order replaced by alphabetical order          | ☑ Part 13                                  |
+| R8  | Field lists sent as "a, b" (Client doesn't trim)   | ☑ (this commit)                            |
+| R9  | Four map options never reach Client                | ☑ (this commit)                            |
+| R10 | A layer without projection gets EPSG:3006          | ☑ (this commit)                            |
 | M1  | `map.logo` lost its leading `/`                    | ☑ Part 9                                   |
 | M2  | `map.measurementMethod` missing in v3              | ☑ Part 9                                   |
 | M3  | `internalLayerName` sent to Client                 | ☑ Part 9                                   |
@@ -39,7 +42,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | A2  | Layer `description` is never shown                 | ☑ Part 9: removed                          |
 | A3  | Service type looks editable                        | ☑ Part 9                                   |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → ~~1c, 1d~~ → ~~R7, R3~~ → all maps compared → 1e (left to Fir/Kir users).
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → ~~1c, 1d~~ → ~~R7, R3~~ → ~~`ext`, `op2050_a` (R8–R10)~~ → the other maps → 1e (left to Fir/Kir users).
 
 ## Bugs
 
@@ -340,6 +343,31 @@ Seeded and compared on `default`.
 - Harmless: 17 ids in tool options name layers that layers.json doesn't have
   (dangling in v2 too); WMTS `capabilitiesUrl`, `content`, `date` and
   `layersInfo[].styles` aren't sent (Client doesn't read them for these).
+
+### Found on `ext` and `op2050_a`
+
+- R8 ☑ Sublayers' search field lists (`searchDisplayName`,
+  `searchShortDisplayName`, `secondaryLabelFields`, `searchPropertyName`) and
+  a search layer's `searchFields` could reach Client as `"a, b"`: the seed
+  stores them so. Client splits on "," without trimming, so the second field
+  was `" b"` (`op2050_a`: `namn, orginalid`). Fixed in the translator: every
+  field list is sent as `"a,b"`. Three v2 rows on `default` had the space
+  too (`karta, ark`); v3 now sends them without.
+- R9 ☑ `map.linkInDrawer`, `measurementWfs`, `measurementWfsDeriveUrl` and
+  `replaceAppStateInHash` were seeded but the translator didn't send them,
+  and the admin had no fields for them (8 maps set them; `ext` has the
+  "Gå till halmstad.se" link). Fixed: the translator sends them (defaults
+  false; the link only with text and address), and the admin's map settings
+  have them: the link in Side panel, the two WFS options under the
+  measurement method, `replaceAppStateInHash` in Extra settings.
+  `map.cqlFilterVisible` and `map.hitTolerance` are left out: Client reads
+  neither from the map (`cqlFilterVisible` is a layerswitcher option).
+- R10 ☑ A layer without `projection` (2 WMS layers, all 102 search layers)
+  got a service in EPSG:3006, so on `ext` (EPSG:3008) a WMS layer was
+  requested in the wrong projection. Fixed: the seed gives such a layer a
+  service without projection; Client then uses the map's.
+- Harmless: an infobox's trailing line break is gone (3 on `ext`); the
+  group order on `ext` differs in one group (R3).
 
 ## Minor
 

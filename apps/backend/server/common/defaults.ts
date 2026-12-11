@@ -22,6 +22,8 @@ export const DEFAULT_MAP_OPTIONS: Record<string, unknown> = {
   extraPrintResolutions: [],
   zoom: 1.33,
   measurementMethod: "planar",
+  measurementWfs: false,
+  measurementWfsDeriveUrl: false,
   minZoom: 0,
   maxZoom: 8,
   constrainOnlyCenter: false,
@@ -50,6 +52,7 @@ export const DEFAULT_MAP_OPTIONS: Record<string, unknown> = {
   showRecentlyUsedPlugins: false,
   enableDownloadLink: false,
   enableAppStateInHash: false,
+  replaceAppStateInHash: false,
   confirmOnWindowClose: false,
 
   // Side panel / drawer
