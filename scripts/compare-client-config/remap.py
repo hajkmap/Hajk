@@ -1,8 +1,10 @@
 """Rewrites the v3 layer ids in a /public/maps/:map response to the v2 ids.
 
 v3 gives every layer a new id (the DisplayLayer, SearchLayer, EditingLayer or
-LayerInstance id), so a plain diff shows every layer as missing and extra. The
-ids are paired in each list where both have the same layers: the layers of a
+LayerInstance id), so a plain diff shows every layer as missing and extra.
+Display layers are paired by v3's mapConfig.legacyLayerIds (v2 id -> v3 id),
+which is then left out of the output. Other ids are paired in each list where
+both have the same layers: the layers of a
 layerswitcher group (same group ids in both), the baselayers, the wfslayers
 and the wfstlayers. In a list, layers are paired by what they show (caption,
 url, layers), and those left over by position, as the order may differ. Every
@@ -39,12 +41,19 @@ def layer_keys(d):
 keys2, keys3 = layer_keys(v2), layer_keys(v3)
 ids = {}
 
+# The seed keeps each display layer's v2 id; the translator sends the table.
+for old, new in v3["mapConfig"].pop("legacyLayerIds", {}).items():
+    ids[new] = old
+
 
 def pair(a_ids, b_ids):
     """Pairs v2 ids a_ids with v3 ids b_ids: by key, then by position."""
-    left_a = list(a_ids)
+    paired = set(ids.values())
+    left_a = [x for x in a_ids if x not in paired]
     left_b = []
     for y in b_ids:
+        if y in ids:
+            continue
         match = next((x for x in left_a if keys2.get(x) == keys3.get(y)), None)
         if match is None:
             left_b.append(y)

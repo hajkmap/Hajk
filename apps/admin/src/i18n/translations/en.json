@@ -723,6 +723,8 @@
     "layers.updateLayerFailed": "Failed to update layer {{name}}.",
     "layers.common.service": "Service",
     "layers.internalName": "Internal adminname",
+    "layers.legacyId": "Id before v3",
+    "layers.help.legacyId": "The layer's id in the old configuration (layers.json). Links, bookmarks and documents made before v3 name the layer by it; they still work.",
     "layers.copyRight": "Copyright",
     "layers.keyword": "Keyword",
     "layers.category": "Category",

@@ -309,7 +309,9 @@ export default function LayersList({
           isAvailableNow(layer.options) && isAvailableNow(service?.options);
         if (available !== (availabilityFilter === "available")) return false;
       }
-      const combinedText = `${layer.name} ${service?.url ?? ""}`.toLowerCase();
+      // Also its id before v3, which old links and bookmarks hold.
+      const combinedText =
+        `${layer.name} ${service?.url ?? ""} ${layer.legacyId ?? ""}`.toLowerCase();
       return combinedText.includes(searchTerm.toLowerCase());
     };
 

@@ -31,6 +31,8 @@ interface GeneralTabProps {
   errors: FieldErrors<FieldValues>;
   search: SettingsSearchProps;
   layerId: string | undefined;
+  /** The layer's id in a v2 layers.json, if it came from one. */
+  legacyId?: string;
   isSearchLayer: boolean;
   service: Service | undefined;
   services: Service[] | undefined;
@@ -42,6 +44,7 @@ export default function GeneralTab({
   errors,
   search,
   layerId,
+  legacyId,
   isSearchLayer,
   service,
   services,
@@ -117,6 +120,24 @@ export default function GeneralTab({
                 />
               </FormFieldRow>
             </SettingsSearchField>
+            {legacyId ? (
+              <SettingsSearchField
+                labelKeys={["layers.legacyId"]}
+                fields={[]}
+                synonyms={["legacy", "gammalt id", "old id"]}
+                {...search}
+              >
+                <FormFieldRow>
+                  <TextFieldWithHelp
+                    labelKey="layers.legacyId"
+                    helpKey="layers.help.legacyId"
+                    fullWidth
+                    disabled
+                    value={legacyId}
+                  />
+                </FormFieldRow>
+              </SettingsSearchField>
+            ) : null}
             <SettingsSearchField
               labelKeys={["layers.common.service"]}
               fields={["serviceId"]}

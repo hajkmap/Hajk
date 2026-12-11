@@ -8,6 +8,7 @@ import FolderSpecial from "@mui/icons-material/FolderSpecial";
 
 import Dialog from "../components/Dialog/Dialog";
 import ControlButton from "components/ControlButton";
+import { resolveLayersParam } from "../utils/legacyLayerIds";
 
 class Preset extends React.PureComponent {
   static propTypes = {
@@ -155,7 +156,8 @@ class Preset extends React.PureComponent {
   };
 
   closeDialog = () => {
-    const visibleLayers = this.layers.split(",");
+    // Links made before API v3 hold old layer ids.
+    const visibleLayers = resolveLayersParam(this.layers).split(",");
     this.setState({
       dialogOpen: false,
     });

@@ -1,3 +1,8 @@
+import {
+  resolveGroupLayers,
+  resolveLayersParam,
+} from "../../utils/legacyLayerIds";
+
 /**
  * Merges URL search/hash parameters into the map config object and sets
  * related fields on the AppModel instance (layersFromParams, etc.).
@@ -24,12 +29,16 @@ export function mergeConfigWithValuesFromParams(
     z = parseInt(paramsAsPlainObject.z, 10);
 
   if (typeof paramsAsPlainObject.l === "string") {
-    appModel.layersFromParams = paramsAsPlainObject.l.split(",");
+    appModel.layersFromParams = resolveLayersParam(paramsAsPlainObject.l).split(
+      ","
+    );
   }
 
   if (typeof paramsAsPlainObject.gl === "string") {
     try {
-      appModel.groupLayersFromParams = JSON.parse(paramsAsPlainObject.gl);
+      appModel.groupLayersFromParams = resolveGroupLayers(
+        JSON.parse(paramsAsPlainObject.gl)
+      );
     } catch (_error) {
       console.error(
         "Couldn't parse the group layers parameter. Attempted with this value:",

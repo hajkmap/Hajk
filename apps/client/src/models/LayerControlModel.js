@@ -1,6 +1,7 @@
 import { unByKey } from "ol/Observable";
 import { setOLSubLayers } from "../utils/groupLayers";
 import { BACKGROUND_LAYER_IDS } from "../constants/backgroundLayers";
+import { resolveLayerId } from "../utils/legacyLayerIds";
 
 /**
  * @summary Centralized, reusable API for toggling layers by id.
@@ -108,6 +109,7 @@ const arraysEqual = (a = [], b = []) => {
  * ============================================================================
  * EXAMPLES — all public methods (assume `const lc = appModel.layerControl` or
  * `window.hajkPublicApi.layerControl`). A layer id === OpenLayers `name`.
+ * A layer's id from before API v3 (`mapConfig.legacyLayerIds`) works too.
  * ============================================================================
  *
  * // Lookup
@@ -260,6 +262,7 @@ class LayerControlModel {
    * @returns {import("ol/layer/Layer").default | undefined}
    */
   getLayer(id) {
+    id = resolveLayerId(id);
     return this.#layerIndex.get(id);
   }
 
@@ -376,6 +379,7 @@ class LayerControlModel {
    * that sublayer is visible.
    */
   isLayerVisible(id) {
+    id = resolveLayerId(id);
     const sub = this.#resolveSubLayerTarget(id);
     if (sub) {
       return this.isSubLayerVisible(sub.groupId, sub.subLayerId);
@@ -408,6 +412,7 @@ class LayerControlModel {
    * @param {{ subLayers?: string[], useLabelStyle?: boolean }} [options]
    */
   showLayer(id, { subLayers, useLabelStyle } = {}) {
+    id = resolveLayerId(id);
     const sub = this.#resolveSubLayerTarget(id);
     if (sub) {
       this.showSubLayer(sub.groupId, sub.subLayerId);
@@ -500,6 +505,7 @@ class LayerControlModel {
    * @param {string} id
    */
   hideLayer(id) {
+    id = resolveLayerId(id);
     const sub = this.#resolveSubLayerTarget(id);
     if (sub) {
       this.hideSubLayer(sub.groupId, sub.subLayerId);
@@ -553,6 +559,7 @@ class LayerControlModel {
    * @param {{ subLayers?: string[], useLabelStyle?: boolean }} [options]
    */
   toggleLayer(id, options) {
+    id = resolveLayerId(id);
     if (this.isLayerVisible(id)) {
       this.hideLayer(id);
     } else {
@@ -570,6 +577,7 @@ class LayerControlModel {
    * to `showLayer` when `visible` is true.
    */
   setLayerVisibility(id, visible, options) {
+    id = resolveLayerId(id);
     if (visible) {
       this.showLayer(id, options);
     } else {
@@ -587,6 +595,7 @@ class LayerControlModel {
    * @param {string} id
    */
   showBackground(id) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     if (olLayer === undefined) {
       console.warn(
@@ -652,6 +661,7 @@ class LayerControlModel {
    * @param {string[]} subLayerIds
    */
   setSubLayers(id, subLayerIds = []) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     if (olLayer === undefined) {
       console.warn(
@@ -683,6 +693,7 @@ class LayerControlModel {
    * @param {string} subLayerId
    */
   showSubLayer(id, subLayerId) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     if (olLayer === undefined) {
       console.warn(
@@ -703,6 +714,7 @@ class LayerControlModel {
    * @param {string} subLayerId
    */
   hideSubLayer(id, subLayerId) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     if (olLayer === undefined) {
       console.warn(
@@ -726,6 +738,7 @@ class LayerControlModel {
    * @returns {boolean}
    */
   isSubLayerVisible(id, subLayerId) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     if (olLayer === undefined || !olLayer.get("visible")) {
       return false;
@@ -743,6 +756,7 @@ class LayerControlModel {
    * @param {string} subLayerId
    */
   toggleSubLayer(id, subLayerId) {
+    id = resolveLayerId(id);
     if (this.isSubLayerVisible(id, subLayerId)) {
       this.hideSubLayer(id, subLayerId);
     } else {
@@ -758,6 +772,7 @@ class LayerControlModel {
    * @param {boolean} visible
    */
   setSubLayerVisibility(id, subLayerId, visible) {
+    id = resolveLayerId(id);
     if (visible) {
       this.showSubLayer(id, subLayerId);
     } else {
@@ -892,6 +907,7 @@ class LayerControlModel {
    * @param {number} opacity
    */
   setOpacity(id, opacity) {
+    id = resolveLayerId(id);
     const olLayer = this.getLayer(id);
     const value = Number(opacity);
     if (olLayer === undefined || opacity === null || Number.isNaN(value)) {
@@ -909,6 +925,7 @@ class LayerControlModel {
    * @returns {number | undefined} `undefined` if the layer isn't found.
    */
   getOpacity(id) {
+    id = resolveLayerId(id);
     return this.getLayer(id)?.getOpacity();
   }
 
@@ -938,6 +955,7 @@ class LayerControlModel {
    * @returns {() => void} unsubscribe
    */
   subscribe(id, callback) {
+    id = resolveLayerId(id);
     const sub = this.#resolveSubLayerTarget(id);
     if (sub) {
       // A sublayer's state lives on its parent group layer (change:subLayers /
@@ -990,6 +1008,7 @@ class LayerControlModel {
    * @returns {boolean}
    */
   getVisibilitySnapshot(id) {
+    id = resolveLayerId(id);
     return this.isLayerVisible(id);
   }
 
@@ -1010,6 +1029,7 @@ class LayerControlModel {
    * @returns {object}
    */
   getLayerStateSnapshot(id) {
+    id = resolveLayerId(id);
     const sub = this.#resolveSubLayerTarget(id);
     if (sub) {
       return this.#getSubLayerStateSnapshot(id, sub.groupId, sub.subLayerId);

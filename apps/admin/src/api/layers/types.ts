@@ -11,6 +11,8 @@ export interface Layer {
   locked: boolean;
   name: string;
   internalName?: string;
+  /** The display layer's id in a v2 layers.json (read-only). */
+  legacyId?: string | null;
   opacity: number;
   maxZoom: number;
   minZoom: number;

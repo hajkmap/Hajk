@@ -1,7 +1,11 @@
 import { getMergedSearchAndHashParams } from "../../utils/getMergedSearchAndHashParams";
 import { mergeConfigWithValuesFromParams } from "./urlParamsMerger";
+import { setLegacyLayerIds } from "../../utils/legacyLayerIds";
 
 export function decorateConfig(appModel) {
+  // Old layer ids (JSON-based from API v2), for links, bookmarks etc. made before v3.
+  setLegacyLayerIds(appModel.config.mapConfig.legacyLayerIds);
+
   // .allResolutions should be used when creating layers etc
   // It will also be used in the print plugin to be able to print in higher resolutions.
   appModel.config.mapConfig.map.allResolutions = [

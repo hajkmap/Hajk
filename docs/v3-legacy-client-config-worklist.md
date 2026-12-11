@@ -16,8 +16,8 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | --- | -------------------------------------------------- | ------------------------------------------ |
 | 1   | Layer ids in tool options                          | ☑ `68110bfdf`                              |
 | 1b  | Search tool without `layers`; no `selectedSources` | ☑ Part 10                                  |
-| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                     |
-| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias            |
+| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☑ (this commit): alias                     |
+| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☑ (this commit): alias                     |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
 | 2   | InfoDialog has no content                          | ☑ Part 2                                   |
 | 3   | Layer info is lost                                 | ☑ Part 3                                   |
@@ -38,7 +38,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | A2  | Layer `description` is never shown                 | ☑ Part 9: removed                          |
 | A3  | Service type looks editable                        | ☑ Part 9                                   |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → ~~1c, 1d~~ → 1e → R3, minor.
 
 ## Bugs
 
@@ -90,10 +90,35 @@ A database seeded before `68110bfdf` must be seeded again.
     search url and fields, on maps that have the layer.
 
   New search tools start with both empty.
-- 1c ☐ Map links that name layers (`l=`/`gl=` in documenthandler documents and
+- 1c ☑ Map links that name layers (`l=`/`gl=` in documenthandler documents and
   menus, infoclick templates, links on other sites) still hold layers.json ids.
-- 1d ☐ Saved state in users' browsers (bookmarks, favorites) holds old ids.
+- 1d ☑ Saved state in users' browsers (bookmarks, favorites) holds old ids.
   Decide: accept, or keep the layers.json id on the layer as an alias.
+
+  Decided: alias. Fixed (1c and 1d):
+
+  - **Schema/seed**: `DisplayLayer.legacyId` (unique; migration
+    `20261211150000_display_layer_legacy_id`), the layer's layers.json id.
+    The seed sets it; new layers have none. Display layers only: search and
+    editing layer ids don't appear in links.
+  - **Translator**: `mapConfig.legacyLayerIds` (old id → id in the
+    response) for the map's display layers that have one.
+  - **Client** (`utils/legacyLayerIds.js`): ids that come from outside the
+    config go through the table: `l=`/`gl=` at start (`urlParamsMerger`) and
+    on hash changes, Bookmarks and DocumentHandler links
+    (`setLayerVisibilityFromParams`), `BookmarksModel.setVisibleLayers`,
+    PresetLinks, LayerSwitcher favorites, and every `LayerControlModel`
+    method that takes a layer id. An id not in the table is used as is.
+    With `enableAppStateInHash`, the url gets the new ids as soon as the
+    hash is written again; bookmarks and favorites get them when saved
+    again.
+  - **Admin**: the layer's General tab shows "Id before v3" (read-only),
+    and the layer list's search finds layers by it.
+  - **Compare scripts**: `remap.py` pairs display layers by the table.
+
+  On `default`, the table has all 281 display layers, each to the layer
+  with the same caption. Not covered: links that set layers in some other
+  way than `l=`/`gl=` or the APIs above.
 - 1e ☐ Fir/Kir options (`wfsRealEstateLayer` …) not checked; not in map_1.
 
 ### 2. ☑ InfoDialog has no content
@@ -252,7 +277,7 @@ no `wfslayers`, as in v2, and gets its own search instance; print (only
 
 Follow-ups:
 
-- ☑ (this commit) The map-level search/editing LayerInstances were unused,
+- ☑ (Part 11) The map-level search/editing LayerInstances were unused,
   and the usage counts read them, so every search/editing layer showed as
   unused on every map. Now:
   - Usage comes from the tools (`utils/tool-layer-usage.ts`: the tools

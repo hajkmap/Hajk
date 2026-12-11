@@ -1,4 +1,8 @@
 import { setOLSubLayers } from "../../utils/groupLayers";
+import {
+  resolveGroupLayersParam,
+  resolveLayersParam,
+} from "../../utils/legacyLayerIds";
 
 function parseLayerId(layerId) {
   const hasLabelSuffix = layerId.endsWith("_l");
@@ -159,9 +163,9 @@ export function setLayerVisibilityFromParams(
   layers = null,
   groupLayers = "{}"
 ) {
-  // Grab the wanted values from params
-  const l = layers;
-  const gl = groupLayers ?? "{}"; // Default to a stringified empty object, as that's what we'll compare against
+  // Grab the wanted values from params, with ids from before API v3 replaced
+  const l = resolveLayersParam(layers);
+  const gl = resolveGroupLayersParam(groupLayers ?? "{}"); // Default to a stringified empty object, as that's what we'll compare against
 
   // Find out what's currently visible
   const visibleLayers = appModel.anchorModel.getVisibleLayers();

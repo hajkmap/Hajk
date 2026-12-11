@@ -558,6 +558,7 @@ export default function LayerSettings() {
                   errors={errors}
                   search={search}
                   layerId={layerId}
+                  legacyId={layer?.legacyId ?? undefined}
                   isSearchLayer={isSearchLayer}
                   service={service}
                   services={services}

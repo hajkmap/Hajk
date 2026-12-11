@@ -867,10 +867,21 @@ async function readAndPopulateLayers() {
             ...(legacyWmts ? { wmts: legacyWmts } : {}),
           };
 
+          // The layers.json id, so that links, bookmarks and documents that
+          // name it keep working (Client translates it). Ids are unique per
+          // bucket only: a clash keeps the first.
+          const legacyId = String(layer.id);
+          const legacyIdTaken = jsonToDisplayLayerId.has(layer.id);
+          if (legacyIdTaken) {
+            console.warn(
+              `Layer id ${legacyId} (${key}) is already a display layer's legacy id; this one gets none.`
+            );
+          }
           const createdLayer = await prisma.displayLayer.create({
             data: {
               name: layer.caption,
               internalName: layer.internalLayerName || generateRandomName(),
+              legacyId: legacyIdTaken ? undefined : legacyId,
               selectedLayers,
               visibleForGroups: adGroupsOf(layer.visibleForGroups),
               legendUrl: layer.legend,
@@ -926,7 +937,9 @@ async function readAndPopulateLayers() {
               options,
             },
           });
-          jsonToDisplayLayerId.set(layer.id, createdLayer.id);
+          if (!legacyIdTaken) {
+            jsonToDisplayLayerId.set(layer.id, createdLayer.id);
+          }
         }
       }
 

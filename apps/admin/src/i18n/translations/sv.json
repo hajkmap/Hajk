@@ -722,6 +722,8 @@
     "layers.updateLayerFailed": "Misslyckades att uppdatera lagret {{name}}",
     "layers.common.service": "Tjänst",
     "layers.internalName": "Internt adminnamn",
+    "layers.legacyId": "Id före v3",
+    "layers.help.legacyId": "Lagrets id i den gamla konfigurationen (layers.json). Länkar, bokmärken och dokument från före v3 anger lagret med det; de fungerar fortfarande.",
     "layers.copyRight": "Upphovsrätt",
     "layers.keyword": "Nyckelord",
     "layers.category": "Kategori",

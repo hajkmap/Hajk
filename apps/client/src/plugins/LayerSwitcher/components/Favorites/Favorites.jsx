@@ -4,6 +4,7 @@ import { useSnackbar } from "notistack";
 import useCookieStatus from "hooks/useCookieStatus";
 
 import LocalStorageHelper from "utils/LocalStorageHelper";
+import { resolveLayerId } from "utils/legacyLayerIds";
 import FavoritesList from "./FavoritesList";
 import FavoritesOptions from "./FavoritesOptions";
 import FavoritesViewHeader from "./FavoritesViewHeader";
@@ -113,6 +114,16 @@ function Favorites({
   const loadFavorite = (favorite, toggleView) => {
     setLoadDialog(false);
     favorite = favorite || selectedFavorite;
+    // Favorites saved before API v3 hold old layer ids.
+    favorite = {
+      ...favorite,
+      layers: Array.isArray(favorite.layers)
+        ? favorite.layers.map((layer) => ({
+            ...layer,
+            id: resolveLayerId(layer.id),
+          }))
+        : favorite.layers,
+    };
     // Check if layers from layerpackage exists in map
     const missingLayers = checkForMissingLayers(favorite.layers);
     if (missingLayers.length > 0) {

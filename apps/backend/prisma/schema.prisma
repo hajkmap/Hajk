@@ -291,6 +291,9 @@ model DisplayLayer {
   locked                      Boolean              @default(false)
   name                        String
   internalName                String?
+  /// The layer's id in a v2 layers.json (set by the seed). Client takes it for
+  /// this layer's id in links, bookmarks and documents made before v3.
+  legacyId                    String?              @unique
   service                     Service              @relation(fields: [serviceId], references: [id])
   metadata                    Metadata?            @relation(fields: [metadataId], references: [id])
   infoClickSettings           InfoClickSettings?   @relation(fields: [infoClickSettingsId], references: [id])

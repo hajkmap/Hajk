@@ -389,6 +389,12 @@ export interface DisplayLayerPlacement {
 }
 
 /**
+ * The map's layers in the client's buckets, and its legacy layer ids: for each
+ * display layer the client gets that has a legacyId (its id in a v2
+ * layers.json), that id and the layer's id in the client. Links, bookmarks and
+ * documents made before v3 name layers by it; the client translates it. A
+ * layer placed more than once keeps its first placement.
+ *
  * @param layerTree the map's layer tree: its layers, one per placement, and
  * the client ids of its background layers.
  * @param toolLayerIds the search and editing layers the map's tools name (see
@@ -400,7 +406,10 @@ export async function buildLegacyLayersConfigForMap(
   layerTree: Pick<ClientLayerTree, "placements" | "backgroundIds">,
   toolLayerIds: ToolLayerIds,
   adUser: string | undefined
-): Promise<HajkLegacyLayersConfigDocument> {
+): Promise<{
+  layersConfig: HajkLegacyLayersConfigDocument;
+  legacyLayerIds: Record<string, string>;
+}> {
   const { placements: treePlacements, backgroundIds } = layerTree;
   const [backgroundInstances, searchLayers, editingLayers] = await Promise.all([
     prisma.layerInstance.findMany({
@@ -445,6 +454,7 @@ export async function buildLegacyLayersConfigForMap(
   ]);
 
   const out = emptyBuckets();
+  const displayPlacements: DisplayLayerPlacement[] = [];
 
   // Layers the user doesn't get now are left out, as deleted ones are.
   for (const inst of backgroundInstances) {
@@ -452,14 +462,15 @@ export async function buildLegacyLayersConfigForMap(
       inst.displayLayer &&
       (await isLayerAvailable(inst.displayLayer, adUser))
     ) {
-      appendDisplayLayer(out, {
+      displayPlacements.push({
         ...inst,
         id: backgroundIds.get(inst.id) ?? inst.id,
       });
     }
   }
+  displayPlacements.push(...treePlacements);
 
-  for (const placement of treePlacements) {
+  for (const placement of displayPlacements) {
     appendDisplayLayer(out, placement);
   }
 
@@ -481,7 +492,30 @@ export async function buildLegacyLayersConfigForMap(
     appendEditingLayerToWfst(out, editingLayer);
   }
 
-  return out;
+  return {
+    layersConfig: out,
+    legacyLayerIds: legacyLayerIdsOf(displayPlacements, out),
+  };
+}
+
+/** See buildLegacyLayersConfigForMap: only layers the client got count. */
+function legacyLayerIdsOf(
+  placements: DisplayLayerPlacement[],
+  out: HajkLegacyLayersConfigDocument
+): Record<string, string> {
+  const sent = new Set(
+    Object.values(out).flatMap((layers: { id: string }[]) =>
+      layers.map((layer) => layer.id)
+    )
+  );
+  const legacyLayerIds: Record<string, string> = {};
+  for (const placement of placements) {
+    const legacyId = placement.displayLayer?.legacyId;
+    if (legacyId && sent.has(placement.id) && !(legacyId in legacyLayerIds)) {
+      legacyLayerIds[legacyId] = placement.id;
+    }
+  }
+  return legacyLayerIds;
 }
 
 /** Adds one display layer, from wherever it is placed, to the client buckets. */

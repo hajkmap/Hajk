@@ -88,7 +88,7 @@ class PublicService {
     ).then((tools) => washClientTools(tools, adUser));
 
     const [
-      layersConfig,
+      { layersConfig, legacyLayerIds },
       analytics,
       theMap,
       projections,
@@ -123,6 +123,9 @@ class PublicService {
             map: theMap,
             projections,
             tools,
+            // Old layer ids (v2 layers.json) -> ids, for links, bookmarks and
+            // documents made before v3. Client translates them.
+            legacyLayerIds,
           },
           userSpecificMaps,
         }

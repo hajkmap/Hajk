@@ -12,6 +12,7 @@
 
 import { isValidLayerId } from "../../utils/Validator";
 import LocalStorageHelper from "../../utils/LocalStorageHelper";
+import { resolveLayersParam } from "../../utils/legacyLayerIds";
 
 class BookmarksModel {
   #storageKey;
@@ -53,7 +54,8 @@ class BookmarksModel {
   }
 
   setVisibleLayers(strLayers) {
-    let layers = strLayers.split(",");
+    // Bookmarks saved before API v3 hold old layer ids.
+    let layers = resolveLayersParam(strLayers).split(",");
     this.map
       .getLayers()
       .getArray()
