@@ -97,8 +97,7 @@ A database seeded before `68110bfdf` must be seeded again.
 
   Decided: alias. Fixed (1c and 1d):
 
-  - **Schema/seed**: `DisplayLayer.legacyId` (unique; migration
-    `20261211150000_display_layer_legacy_id`), the layer's layers.json id.
+  - **Schema/seed**: `DisplayLayer.legacyId` (unique), the layer's layers.json id.
     The seed sets it; new layers have none. Display layers only: search and
     editing layer ids don't appear in links.
   - **Translator**: `mapConfig.legacyLayerIds` (old id → id in the
@@ -199,8 +198,7 @@ Decided (JW):
 
 Done:
 
-- **Schema** (+ migration `20261211120000_display_layer_image_format`, which
-  gives existing layers their service's format): `DisplayLayer.imageFormat`,
+- **Schema**: `DisplayLayer.imageFormat`,
   `Service.imageFormat` removed, `ServerType` + `MAPSERVER`, `ARCGIS`.
 - **Backend**: layer create/update take `imageFormat`; services no longer do.
   The translator sends the layer's `imageFormat`, and maps the new server
@@ -285,9 +283,8 @@ Follow-ups:
     map count, a layer's "Used in maps" (map and tool) and the map list's
     layer count.
   - Removed: `PUT /maps/:name/layers`, its schema and OpenAPI entry, the
-    admin's `updateMapLayers`/`setMapLayers`/`useUpdateMapLayers`, and the
-    rows themselves (migration
-    `20261211140000_drop_map_search_editing_layer_instances`).
+    admin's `updateMapLayers`/`setMapLayers`/`useUpdateMapLayers`. The seed
+    no longer makes such rows.
   - The admin refreshes the usage when a tool, or a map's tools, are saved.
   - Left: `LayerInstance.searchLayerId` (search groups use it) and
     `editingLayerId` (now unused, could be dropped).
@@ -358,8 +355,7 @@ Seeded and compared on `default`.
   General panel now has it, under the name.
 - A2 ☑ Display, search and editing layers had a `description` (admin:
   "Beskrivning" on the General tab) that nothing read: Client shows the
-  metadata's description (Info tab). Removed: columns (migration
-  `20261211130000_drop_layer_description`), API, admin field. A layer
+  metadata's description (Info tab). Removed: columns, API, admin field. A layer
   created from GetCapabilities now gets the abstract as its metadata's
   description instead.
 - A3 ☑ Services → General: the service type was a read-only input that
