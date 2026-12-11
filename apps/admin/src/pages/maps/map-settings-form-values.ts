@@ -146,6 +146,9 @@ function buildOptionsFormValues(
     geoserverLegendOptions: options.geoserverLegendOptions ?? "",
     crossOrigin: options.crossOrigin ?? "anonymous",
     showInMapSelector: fromOptionFlag(options.showInMapSelector),
+    title: asText(options.title) ?? "",
+    measurementMethod:
+      options.measurementMethod === "sphere" ? "sphere" : "planar",
     mapselector: fromOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",
@@ -251,6 +254,9 @@ function formOptionsFromValues(data: FieldValues): Record<string, unknown> {
     geoserverLegendOptions: toStringValue(options.geoserverLegendOptions, ""),
     crossOrigin: toStringValue(options.crossOrigin, "anonymous"),
     showInMapSelector: toOptionFlag(options.showInMapSelector),
+    title: toStringValue(options.title, ""),
+    measurementMethod:
+      options.measurementMethod === "sphere" ? "sphere" : "planar",
     mapselector: toOptionFlag(options.mapselector),
     mapSelectorStyle:
       options.mapSelectorStyle === "dropdown" ? "dropdown" : "button",

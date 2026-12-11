@@ -555,7 +555,8 @@ export default function ServiceSettings() {
                         labelKey="common.serviceType"
                         helpKey="services.help.type"
                         fullWidth
-                        slotProps={{ input: { readOnly: true } }}
+                        // Changed only with the url, in the url dialog.
+                        disabled
                         {...register("type")}
                       />
                     </FormFieldRow>

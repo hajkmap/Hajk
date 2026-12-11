@@ -291,7 +291,6 @@ model DisplayLayer {
   locked                      Boolean              @default(false)
   name                        String
   internalName                String?
-  description                 String?
   service                     Service              @relation(fields: [serviceId], references: [id])
   metadata                    Metadata?            @relation(fields: [metadataId], references: [id])
   infoClickSettings           InfoClickSettings?   @relation(fields: [infoClickSettingsId], references: [id])
@@ -347,7 +346,6 @@ model SearchLayer {
   locked              Boolean             @default(false)
   name                String
   internalName        String?
-  description         String?
   service             Service             @relation(fields: [serviceId], references: [id])
   metadata            Metadata?           @relation(fields: [metadataId], references: [id])
   infoClickSettings   InfoClickSettings?  @relation(fields: [infoClickSettingsId], references: [id])
@@ -382,7 +380,6 @@ model EditingLayer {
   locked            Boolean              @default(false)
   name              String
   internalName      String?
-  description       String?
   service           Service              @relation(fields: [serviceId], references: [id])
   geometryField     String?
   createdBy         String?

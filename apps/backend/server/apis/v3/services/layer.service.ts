@@ -32,7 +32,6 @@ export interface UnifiedLayer {
   serviceId: string;
   name: string;
   internalName?: string | null;
-  description?: string | null;
   selectedLayers: string[];
   locked: boolean;
   createdBy?: string | null;

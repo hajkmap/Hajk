@@ -38,7 +38,6 @@ const EDITING_DEFAULT_KEYS = new Set(["geometryField"]);
 const COMMON_DEFAULT_KEYS = new Set([
   "name",
   "internalName",
-  "description",
   "selectedLayers",
   "locked",
   "metadata",
@@ -110,7 +109,6 @@ export function buildLayerUpdatePayload(
     serviceId: flat.serviceId,
     selectedLayers: flat.selectedLayers,
     internalName: flat.internalName,
-    description: flat.description,
     locked: flat.locked,
     visibleForGroups: flat.visibleForGroups,
   };

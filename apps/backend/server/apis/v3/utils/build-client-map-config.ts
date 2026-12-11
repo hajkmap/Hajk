@@ -138,6 +138,8 @@ function translateMapOptionsToClient(
     resolutions: toNumberArray(options.resolutions),
     extraPrintResolutions: toNumberArray(options.extraPrintResolutions),
     zoom: toNumber(options.zoom),
+    measurementMethod:
+      options.measurementMethod === "sphere" ? "sphere" : "planar",
     minZoom: toNumber(options.minZoom),
     maxZoom: toNumber(options.maxZoom),
     constrainOnlyCenter: toBoolOrUndefined(options.constrainOnlyCenter),
@@ -152,7 +154,8 @@ function translateMapOptionsToClient(
       secondaryColor: toStringOrUndefined(colors.secondaryColor),
       preferredColorScheme: toStringOrUndefined(colors.preferredColorScheme),
     },
-    logo: logoLight,
+    // As stored: Client falls back to it when logoLight is unset.
+    logo: toStringOrUndefined(options.logo) ?? logoLight,
     logoLight,
     logoDark: toStringOrUndefined(options.logoDark),
     geoserverLegendOptions: toStringOrUndefined(options.geoserverLegendOptions),

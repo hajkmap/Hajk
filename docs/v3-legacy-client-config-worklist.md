@@ -27,15 +27,18 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | R1  | Seed stops at an unknown projection, silently      | ☑ Part 5                                   |
 | R2  | A group shared by maps gets every map's layers     | ☑ Part 5                                   |
 | R3  | Layer order in a shared group differs per map      | ☐ minor                                    |
-| R4  | MapSwitcher lists every map                        | ☑ (this commit)                            |
+| R4  | MapSwitcher lists every map                        | ☑ Part 8                                   |
 | R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☑ Part 7                                   |
 | R6  | `legend` lost on some layers                       | ☑ Part 7                                   |
-| M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                        |
-| M2  | `map.measurementMethod` missing in v3              | ☐ add                                      |
-| M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                    |
-| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☑ (this commit)                            |
+| M1  | `map.logo` lost its leading `/`                    | ☑ (this commit)                            |
+| M2  | `map.measurementMethod` missing in v3              | ☑ (this commit)                            |
+| M3  | `internalLayerName` sent to Client                 | ☑ (this commit)                            |
+| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☑ Part 8                                   |
+| A1  | Admin can't edit a map's title                     | ☑ (this commit)                            |
+| A2  | Layer `description` is never shown                 | ☑ (this commit): removed                   |
+| A3  | Service type looks editable                        | ☑ (this commit)                            |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -296,11 +299,35 @@ Seeded and compared on `default`.
 
 ## Minor
 
-- M1 ☐ `map.logo` lost its leading `/` (`/logoLight.png` → `logoLight.png`).
+- M1 ☑ `map.logo` lost its leading `/` (`/logoLight.png` → `logoLight.png`).
   > _JW comment:_ Not sure here, but perhaps we should keep it as it was previously to improve compatibility with old configs.
-- M2 ☐ `map.measurementMethod` doesn't exist in v3: a map can't be set to `sphere`.
+
+  The translator sent `logoLight` as `logo`. It now sends the stored `logo`,
+  and `logoLight` only when a map has no `logo`.
+- M2 ☑ `map.measurementMethod` doesn't exist in v3: a map can't be set to `sphere`.
   > _JW comment:_ Must be added.
-- M3 ☐ `internalLayerName` should be removed from the response sent to Client (on `public/` endpoint). Client doesn't read it, we shouldn't expose it - it's Admin-only.
+
+  `Map.options.measurementMethod` (`planar`, the default, or `sphere`): the
+  admin's map settings have a "Measurement method" select under the
+  projection; the translator sends it. The seed already copied it.
+- M3 ☑ `internalLayerName` should be removed from the response sent to Client (on `public/` endpoint). Client doesn't read it, we shouldn't expose it - it's Admin-only.
+
+  Removed from the WMS layers, the only ones that had it (233 on `default`).
+
+## Admin
+
+- A1 ☑ A map's title (`Map.options.title`: header, browser tab, map
+  selector) could only be set when the map was created. The map settings'
+  General panel now has it, under the name.
+- A2 ☑ Display, search and editing layers had a `description` (admin:
+  "Beskrivning" on the General tab) that nothing read: Client shows the
+  metadata's description (Info tab). Removed: columns (migration
+  `20261211130000_drop_layer_description`), API, admin field. A layer
+  created from GetCapabilities now gets the abstract as its metadata's
+  description instead.
+- A3 ☑ Services → General: the service type was a read-only input that
+  looked editable. It is disabled now, like the url; both change only in the
+  url dialog.
 
 ## Harmless or intended (no action)
 

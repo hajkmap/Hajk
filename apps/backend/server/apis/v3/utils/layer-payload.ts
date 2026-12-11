@@ -5,7 +5,6 @@ export type LayerKind = "display" | "search" | "editing";
 const COMMON_KEYS = [
   "name",
   "internalName",
-  "description",
   "selectedLayers",
   "locked",
   "visibleForGroups",

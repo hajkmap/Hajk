@@ -11,7 +11,6 @@ export interface Layer {
   locked: boolean;
   name: string;
   internalName?: string;
-  description?: string;
   opacity: number;
   maxZoom: number;
   minZoom: number;
@@ -163,8 +162,6 @@ export interface LayerCreateInput {
   serviceId: string;
   selectedLayers?: string[];
   locked?: boolean;
-  /** The text the layer's info shows users. */
-  description?: string;
   metadata?: LayerUpdateInput["metadata"];
   options?: Record<string, string>;
   /**
@@ -183,7 +180,6 @@ export interface LayerUpdateInput {
   selectedLayers?: string[];
   locked?: boolean;
   internalName?: string;
-  description?: string;
   aliasDict?: string;
   opacity?: number;
   maxZoom?: number;

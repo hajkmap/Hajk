@@ -21,6 +21,7 @@ export const DEFAULT_MAP_OPTIONS: Record<string, unknown> = {
   resolutions: [2048, 1024, 512, 256, 128, 64, 32, 16, 8],
   extraPrintResolutions: [],
   zoom: 1.33,
+  measurementMethod: "planar",
   minZoom: 0,
   maxZoom: 8,
   constrainOnlyCenter: false,

@@ -391,11 +391,12 @@ export default function MapSettingsForm({
           <SearchablePanel
             panelTitleKeywords={settingsSearchLabels("common.general")}
             keywords={[
-              ...settingsSearchLabels("map.name", "map.locked"),
+              ...settingsSearchLabels("map.name", "map.title", "map.locked"),
               "name",
+              "title",
               "lock",
             ]}
-            fields={["name", "locked"]}
+            fields={["name", "options.title", "locked"]}
             allValues={searchValues}
             searchTerm={settingsSearchTerm}
           >
@@ -413,6 +414,22 @@ export default function MapSettingsForm({
                       label={t("map.name")}
                       fullWidth
                       {...register("name")}
+                    />
+                  </FormFieldRow>
+                </SettingsSearchField>
+                <SettingsSearchField
+                  labelKeys={["map.title"]}
+                  fields={["options.title"]}
+                  synonyms={["title", "titel"]}
+                  searchTerm={settingsSearchTerm}
+                  allValues={searchValues}
+                >
+                  <FormFieldRow>
+                    <TextFieldWithHelp
+                      labelKey="map.title"
+                      helpKey="map.titleHelp"
+                      fullWidth
+                      {...register("options.title")}
                     />
                   </FormFieldRow>
                 </SettingsSearchField>
@@ -537,6 +554,7 @@ export default function MapSettingsForm({
             fields={[
               "projection.code",
               "projections",
+              "options.measurementMethod",
               "options.zoom",
               "options.maxZoom",
               "options.minZoom",
@@ -621,6 +639,35 @@ export default function MapSettingsForm({
                       open={projectionsDialogOpen}
                       onClose={() => setProjectionsDialogOpen(false)}
                       control={control}
+                    />
+                  </FormFieldRow>
+                </SettingsSearchField>
+                <SettingsSearchField
+                  labelKeys={["map.measurementMethod"]}
+                  fields={["options.measurementMethod"]}
+                  synonyms={["measure", "mätning", "planar", "sphere"]}
+                  searchTerm={settingsSearchTerm}
+                  allValues={searchValues}
+                >
+                  <FormFieldRow span={2}>
+                    <Controller
+                      name="options.measurementMethod"
+                      control={control}
+                      render={({ field }) => (
+                        <SelectWithHelp
+                          labelKey="map.measurementMethod"
+                          helpKey="map.measurementMethodHelp"
+                          {...field}
+                          value={field.value === "sphere" ? "sphere" : "planar"}
+                        >
+                          <MenuItem value="planar">
+                            {t("map.measurementMethodPlanar")}
+                          </MenuItem>
+                          <MenuItem value="sphere">
+                            {t("map.measurementMethodSphere")}
+                          </MenuItem>
+                        </SelectWithHelp>
+                      )}
                     />
                   </FormFieldRow>
                 </SettingsSearchField>

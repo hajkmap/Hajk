@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { layerFieldsFromCapabilities } from "../layer-fields-from-capabilities";
 
 describe("layerFieldsFromCapabilities", () => {
-  it("names the layer by its title, with the abstract as description", () => {
+  it("names the layer by its title, with the abstract as info text", () => {
     expect(
       layerFieldsFromCapabilities("ws:byggnader", {
         title: "Byggnader",
@@ -10,8 +10,7 @@ describe("layerFieldsFromCapabilities", () => {
       }),
     ).toEqual({
       name: "Byggnader",
-      description: "Byggnader i kommunen",
-      metadata: { title: "Byggnader" },
+      metadata: { title: "Byggnader", description: "Byggnader i kommunen" },
     });
   });
 

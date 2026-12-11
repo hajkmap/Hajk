@@ -49,7 +49,6 @@ export function buildLayerSettingsFormValues(layer: Layer): FieldValues {
     name: layer.name ?? "",
     serviceId: layer.serviceId ?? "",
     internalName: layer.internalName ?? "",
-    description: layer.description ?? "",
     hidpi: layer.hidpi ?? false,
     imageFormat: layer.imageFormat ?? "image/png",
     tiled: layer.tiled ?? false,

@@ -556,7 +556,6 @@ function appendDisplayLayer(
     out.wmslayers.push({
       id: baseId,
       caption: layer.name,
-      internalLayerName: layer.internalName ?? "",
       url: svc.url,
       customGetMapUrl: svc.customGetMapUrl ?? "",
       owner: metadata?.owner ?? "",

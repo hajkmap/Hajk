@@ -59,7 +59,6 @@ export default function GeneralTab({
             "layers.common.service",
             "layers.internalName",
             "layers.copyRight",
-            "map.description",
             "layers.keyword",
             "layers.category",
           ),
@@ -67,7 +66,6 @@ export default function GeneralTab({
           "name",
           "tjänst",
           "intern",
-          "beskrivning",
           "nyckelord",
           "kategori",
         ]}
@@ -75,7 +73,6 @@ export default function GeneralTab({
           "name",
           "serviceId",
           "internalName",
-          "description",
           "options.keyword",
           "options.category",
           "metadata.attribution",
@@ -209,23 +206,6 @@ export default function GeneralTab({
                 </SettingsSearchField>
               </>
             )}
-            <SettingsSearchField
-              labelKeys={["map.description"]}
-              fields={["description"]}
-              synonyms={["beskrivning", "description"]}
-              {...search}
-            >
-              <FormFieldRow>
-                <TextFieldWithHelp
-                  labelKey="map.description"
-                  helpKey="layers.help.description"
-                  fullWidth
-                  multiline
-                  rows={3}
-                  {...register("description")}
-                />
-              </FormFieldRow>
-            </SettingsSearchField>
           </FormFieldGrid>
         </FormPanel>
       </SearchablePanel>
