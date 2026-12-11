@@ -12,24 +12,30 @@ App_Data). See [Runbook](#runbook-compare-v2-and-v3) for how to rerun it.
 
 Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 
-| #   | Item                                               | Status                                      |
-| --- | -------------------------------------------------- | ------------------------------------------- |
-| 1   | Layer ids in tool options                          | ☑ `68110bfdf`                               |
-| 1b  | Search tool without `layers`; no `selectedSources` | ◐ backend done; admin needs a layer picker  |
-| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                      |
-| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias             |
-| 1e  | Fir/Kir options not checked                        | ☐ must                                      |
-| 2   | InfoDialog has no content                          | ☑ Part 2                                    |
-| 3   | Layer info is lost                                 | ☑ Part 3                                    |
-| 4   | Per-layer settings merged into service             | ☐ serious: per-layer `imageFormat` (schema) |
-| 5   | Shared tools keep first map's options              | ☑ (this commit, with 6)                     |
-| 6   | Every map gets every search/edit layer             | ☑ (this commit)                             |
-| M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                         |
-| M2  | `map.measurementMethod` missing in v3              | ☐ add                                       |
-| M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                     |
-| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used              |
+| #   | Item                                               | Status                                     |
+| --- | -------------------------------------------------- | ------------------------------------------ |
+| 1   | Layer ids in tool options                          | ☑ `68110bfdf`                              |
+| 1b  | Search tool without `layers`; no `selectedSources` | ◐ backend done; admin needs a layer picker |
+| 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                     |
+| 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias            |
+| 1e  | Fir/Kir options not checked                        | ☐ must                                     |
+| 2   | InfoDialog has no content                          | ☑ Part 2                                   |
+| 3   | Layer info is lost                                 | ☑ Part 3                                   |
+| 4   | Per-layer settings merged into service             | ☐ decided, next (schema + seed)            |
+| 5   | Shared tools keep first map's options              | ☑ Part 4                                   |
+| 6   | Every map gets every search/edit layer             | ☑ Part 4                                   |
+| R1  | Seed stops at an unknown projection, silently      | ☑ (this commit)                            |
+| R2  | A group shared by maps gets every map's layers     | ☑ (this commit)                            |
+| R3  | Layer order in a shared group differs per map      | ☐ minor                                    |
+| R4  | MapSwitcher lists every map                        | ☐ v2 listed `dropdownThemeMaps` only       |
+| R5  | `labelStyle`/`hasLabelStyle` of sublayers lost     | ☐ must (label toggle in Client)            |
+| R6  | `legend` lost on some layers                       | ☐ check                                    |
+| M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                        |
+| M2  | `map.measurementMethod` missing in v3              | ☐ add                                      |
+| M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                    |
+| M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used             |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → 4 (schema decision first) → 1b admin, 6 follow-ups → 1c–1e → minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → 4 → R5, R6 → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -139,6 +145,25 @@ seed should split services when these differ, and check the layers visually.
 
 > _JW comment:_ This is quite serious, I think we must reconsider. It's very probable that we'd want to use at least different `imageFormat` on different layers comming from the same service.
 
+Found on a closer look: the seed never copied `imageFormat` at all (every
+layer got the service default `image/png`; on map_1 the layers of each url
+agree), nor `customGetMapUrl`. Only `version` really differs within a url
+(map_1: scb, 1 of 3 layers on 1.1.1; `default` in the real App_Data: 9
+layers). The seed makes one service per url and type, and the last layer read
+decides its version, server type and projection. `ServerType` has only
+`QGIS_SERVER` and `GEOSERVER`, so `mapserver` became geoserver.
+`showAttributeTableButton` was dropped.
+
+Decided (JW):
+
+- `imageFormat` lives on **DisplayLayer** only (removed from Service); seed
+  copies the layer's.
+- `getMapUrl` stays on Service; seed copies `customGetMapUrl`.
+- `ServerType` gets `MAPSERVER` and `ARCGIS`.
+- `showAttributeTableButton`: a DisplayLayer column; seed copies it.
+- Seed: layers whose version, server type or projection differ get separate
+  services (instead of the last one read winning).
+
 ### 5. ☑ Shared tools keep the first map's options
 
 The seed created each tool type once and linked it to every map, with the
@@ -201,6 +226,36 @@ Follow-ups (☐):
   map-level ones.
 - The admin's search form needs its layer picker (1b).
 
+## Found with the real App_Data (70 maps, 2 700 layers)
+
+Seeded and compared on `default`.
+
+- R1 ☑ The seed stopped at the first layer whose `projection` (`CRS:84`) no
+  map file lists: Prisma couldn't connect the service to it. The error was
+  only logged, so the seed went on and "finished" without any layers. Fixed:
+  CRS:84 is created (`EXTRA_PROJECTION_DEFINITIONS`), another unknown
+  projection falls back to the default with a warning; and an error while
+  seeding the layers now stops the seed with a non-zero exit code.
+- R2 ☑ A group used on several maps got the layers it has on any of them, on
+  all of them (`default`: "Analyser och underlag" showed 14 layers instead of
+  5). Fixed: the group holds the layers it has on every map where it is used;
+  a map's other layers in it are exceptions (MapGroupException ADD) of that
+  map, after the layer before them there. `default` now has the same layers
+  in every group as in v2.
+- R3 ☐ When maps order a shared group's layers or subgroups differently, the
+  first map read decides (`default`: 3 groups). Could be done with HIDE + ADD
+  exceptions; minor.
+- R4 ☐ MapSwitcher (`userSpecificMaps`): v2 listed only maps whose
+  layerswitcher has `dropdownThemeMaps: true` (33 of 70), v3 lists every map.
+  Needs a map-level setting; do it with M4.
+- R5 ☐ `layersInfo[].labelStyle` (41 sublayers on `default`) and
+  `hasLabelStyle` aren't seeded or sent: Client's label toggle
+  (`utils/labelStyle.js`) is gone.
+- R6 ☐ `legend` lost on 3 layers of `default` (v2 has a url, v3 ""). Check.
+- Harmless: 17 ids in tool options name layers that layers.json doesn't have
+  (dangling in v2 too); WMTS `capabilitiesUrl`, `content`, `date` and
+  `layersInfo[].styles` aren't sent (Client doesn't read them for these).
+
 ## Minor
 
 - M1 ☐ `map.logo` lost its leading `/` (`/logoLight.png` → `logoLight.png`).
@@ -248,8 +303,9 @@ It drops and seeds the `hajk_compare` database (on the server in
 v3 on :3004, maps v3's ids back to v2's (`remap.py`) and writes a keyed diff
 (`compare.py`) to `/tmp/hajk-compare/diff.txt`.
 
-`remap.py` replaces ids everywhere, so it also hides a tool option that names
-a layer by a wrong id. `check-refs.py` (run first, on the raw responses)
+`remap.py` pairs the ids in each list by what the layer shows (caption, url,
+layers), and the rest by position. It replaces ids everywhere, so it also
+hides a tool option that names a layer by a wrong id. `check-refs.py` (run first, on the raw responses)
 catches those: it lists every layer a tool names that isn't in layersConfig.
 v3 should list no more than v2.
 

@@ -534,6 +534,37 @@ function wmtsOptionsFromLegacyLayer(layer) {
   return Object.keys(defined).length > 0 ? defined : undefined;
 }
 
+/**
+ * Projections layers.json may name that no map file lists, with their proj4
+ * definition, so the seed can create them.
+ */
+const EXTRA_PROJECTION_DEFINITIONS = {
+  "CRS:84": "+proj=longlat +datum=WGS84 +no_defs",
+};
+
+/**
+ * The code of the projection a service gets for a layer's `projection`. The
+ * map files' projections exist by now; one of EXTRA_PROJECTION_DEFINITIONS
+ * is created when a layer names it. Another unknown one is replaced by the
+ * default, with a warning.
+ */
+async function serviceProjectionCode(code) {
+  if (!code) return DEFAULT_PROJECTION_CODE;
+  if (await prisma.projection.findUnique({ where: { code } })) return code;
+
+  const definition = EXTRA_PROJECTION_DEFINITIONS[code];
+  if (definition !== undefined) {
+    await prisma.projection.create({ data: { code, definition } });
+    console.log(`Created projection ${code}, which a layer names`);
+    return code;
+  }
+
+  console.warn(
+    `A layer names projection ${code}, which no map file lists; its service gets ${DEFAULT_PROJECTION_CODE}.`
+  );
+  return DEFAULT_PROJECTION_CODE;
+}
+
 const extractServiceTypeFromKey = (key) => {
   switch (key) {
     case "wmtslayers":
@@ -605,7 +636,7 @@ async function readAndPopulateLayers() {
           ...service,
           metadata: { create: { owner: owner, created: new Date() } },
           projection: {
-            connect: { code: projection || DEFAULT_PROJECTION_CODE },
+            connect: { code: await serviceProjectionCode(projection) },
           },
         },
       });
@@ -792,7 +823,9 @@ async function readAndPopulateLayers() {
       );
     }
   } catch (error) {
-    console.error(error);
+    // Everything after the layers needs them: stop the seed.
+    console.error("Seeding the layers from layers.json failed.");
+    throw error;
   }
 }
 
@@ -879,6 +912,8 @@ async function populateLayerTrees() {
   // layers' draw order and its background layers.
   const groups = new Map();
   const layersOfGroup = new Map();
+  // Each map's layers in each group, in its order: map -> group -> layer ids.
+  const layersOfGroupOnMap = new Map();
   const placements = [];
   const layerPlacements = [];
   const drawOrderByMap = new Map();
@@ -912,6 +947,8 @@ async function populateLayerTrees() {
 
     const drawOrder = new Map();
     drawOrderByMap.set(map.name, drawOrder);
+    const layersOnThisMap = new Map();
+    layersOfGroupOnMap.set(map.name, layersOnThisMap);
     const readGroup = (group, parentId, index) => {
       if (!group?.id) return;
       const known = groups.get(group.id);
@@ -935,10 +972,13 @@ async function populateLayerTrees() {
 
       const layerIds = layersOfGroup.get(group.id) ?? [];
       layersOfGroup.set(group.id, layerIds);
+      const layerIdsHere = layersOnThisMap.get(group.id) ?? [];
+      layersOnThisMap.set(group.id, layerIdsHere);
       for (const ref of group.layers || []) {
         const layerId = layerIdOf(ref);
         if (!layerId) continue;
         if (!layerIds.includes(layerId)) layerIds.push(layerId);
+        if (!layerIdsHere.includes(layerId)) layerIdsHere.push(layerId);
         layerPlacements.push({ mapName: map.name, groupId: group.id, layerId, ref });
         const order = typeof ref.drawOrder === "number" ? ref.drawOrder : 0;
         drawOrder.set(layerId, Math.max(drawOrder.get(layerId) ?? -Infinity, order));
@@ -964,8 +1004,9 @@ async function populateLayerTrees() {
     skipDuplicates: true,
   });
 
-  // Each group's content: its layers, then the groups nested under it on
-  // every map where it is used (never closing a loop).
+  // Each group's content: the layers it has on every map where it is used,
+  // then the groups nested under it on every map (never closing a loop).
+  // A map puts its other layers and groups in it as exceptions, below.
   const mapsOfGroup = new Map();
   const nestedUnder = new Map();
   for (const placement of bySiblingIndex(placements)) {
@@ -983,13 +1024,20 @@ async function populateLayerTrees() {
   const groupRows = [];
   const childrenByGroup = new Map();
   const lastItemKey = new Map();
+  const sharedLayersOfGroup = new Map();
   for (const groupId of groups.keys()) {
     let index = 0;
-    for (const layerId of layersOfGroup.get(groupId) ?? []) {
+    const usedOn = mapsOfGroup.get(groupId) ?? [];
+    const shared = (layersOfGroup.get(groupId) ?? []).filter((layerId) =>
+      usedOn.every((mapName) =>
+        layersOfGroupOnMap.get(mapName)?.get(groupId)?.includes(layerId)
+      )
+    );
+    sharedLayersOfGroup.set(groupId, new Set(shared));
+    for (const layerId of shared) {
       groupRows.push({ groupId, index: index++, displayLayerId: layerId });
       lastItemKey.set(groupId, `layer:${layerId}`);
     }
-    const usedOn = mapsOfGroup.get(groupId) ?? [];
     for (const [childId, nestedOn] of nestedUnder.get(groupId) ?? []) {
       if (childId === groupId) continue;
       if (!usedOn.every((mapName) => nestedOn.includes(mapName))) continue;
@@ -1030,6 +1078,36 @@ async function populateLayerTrees() {
     );
     const afterKey = new Map(lastItemKey);
     let exceptionIndex = 0;
+
+    // The layers this map has in a group that not every map has there, each
+    // after the layer before it on this map.
+    for (const [groupId, layerIds] of layersOfGroupOnMap.get(map.name) ?? []) {
+      const shared = sharedLayersOfGroup.get(groupId) ?? new Set();
+      let previous = null;
+      for (const layerId of layerIds) {
+        if (!shared.has(layerId)) {
+          exceptionRows.push({
+            mapName: map.name,
+            groupId,
+            kind: "ADD",
+            index: exceptionIndex++,
+            displayLayerId: layerId,
+            afterKey: previous,
+          });
+        }
+        previous = `layer:${layerId}`;
+      }
+      // Groups the map adds come after its layers, unless the group's own
+      // groups already do.
+      const last = afterKey.get(groupId);
+      if (
+        previous !== null &&
+        (last === undefined || last.startsWith("layer:"))
+      ) {
+        afterKey.set(groupId, previous);
+      }
+    }
+
     for (const { parentId, groupId: childId } of onMap) {
       if (!parentId || (edges.get(parentId) ?? []).includes(childId)) continue;
       if (reaches(edges, childId, parentId)) continue;
@@ -1161,7 +1239,7 @@ async function populateLayerTrees() {
   }
 
   console.log(
-    `Layer trees: ${groups.size} group(s) with ${groupRows.length} item(s), ${treeRows.length} map tree item(s), ${exceptionRows.length} group(s) nested on a map only, settings for ${groupSettingRows.length} group(s) and ${layerSettingRows.length} layer(s), ${drawOrderRows.length} draw order row(s), ${background.length} background layer(s).`
+    `Layer trees: ${groups.size} group(s) with ${groupRows.length} item(s), ${treeRows.length} map tree item(s), ${exceptionRows.length} layer(s) or group(s) put in a group on one map only, settings for ${groupSettingRows.length} group(s) and ${layerSettingRows.length} layer(s), ${drawOrderRows.length} draw order row(s), ${background.length} background layer(s).`
   );
 }
 
@@ -1732,5 +1810,6 @@ main()
   })
   .catch(async (e) => {
     console.error(e);
+    process.exitCode = 1;
     await prisma.$disconnect();
   });
