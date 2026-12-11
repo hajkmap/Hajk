@@ -51,6 +51,7 @@ export function buildLayerSettingsFormValues(layer: Layer): FieldValues {
     internalName: layer.internalName ?? "",
     description: layer.description ?? "",
     hidpi: layer.hidpi ?? false,
+    imageFormat: layer.imageFormat ?? "image/png",
     tiled: layer.tiled ?? false,
     singleTile: layer.singleTile ?? false,
     customRatio: layer.customRatio,

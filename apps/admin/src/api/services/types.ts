@@ -6,7 +6,6 @@ export interface Service {
   locked: boolean;
   url: string;
   version: string;
-  imageFormat: string;
   type: SERVICE_TYPE;
   serverType: string;
   workspace?: string | null;
@@ -63,7 +62,6 @@ export interface ServiceCreateInput {
   type: string;
   serverType?: string;
   version?: string;
-  imageFormat?: string;
   workspace?: string;
   getMapUrl?: string;
   comment?: string | null;
@@ -87,7 +85,6 @@ export interface ServiceUpdateInput {
   type?: string;
   version?: string;
   serverType?: string;
-  imageFormat?: string;
   locked?: boolean;
   workspace?: string;
   getMapUrl?: string;
@@ -162,18 +159,12 @@ export interface UseServiceCapabilitiesProps {
 export const serverTypes = [
   { title: "Geoserver", value: "GEOSERVER" },
   { title: "QGIS Server", value: "QGIS_SERVER" },
+  { title: "MapServer", value: "MAPSERVER" },
+  { title: "ArcGIS", value: "ARCGIS" },
 ];
 export const versions = [
   { title: "1.1.1", value: "1.1.1" },
   { title: "1.3.0", value: "1.3.0" },
-];
-
-export const imageFormats = [
-  { title: "image/png", value: "image/png" },
-  { title: "image/png; mode=8bit", value: "image/png; mode=8bit" },
-  { title: "image/jpeg", value: "image/jpeg" },
-  { title: "image/vnd.jpeg-png", value: "image/vnd.jpeg-png" },
-  { title: "image/vnd.jpeg-png8", value: "image/vnd.jpeg-png8" },
 ];
 
 export enum SERVICE_TYPE {

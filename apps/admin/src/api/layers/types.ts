@@ -19,6 +19,8 @@ export interface Layer {
   tiled: boolean;
   singleTile: boolean;
   hidpi: boolean;
+  /** The image format the client asks the service for. */
+  imageFormat: string;
   legendOptions?: string;
   legendUrl?: string;
   legendIconUrl?: string;
@@ -190,6 +192,7 @@ export interface LayerUpdateInput {
   tiled?: boolean;
   singleTile?: boolean;
   hidpi?: boolean;
+  imageFormat?: string;
   legendOptions?: string;
   legendUrl?: string;
   legendIconUrl?: string;
@@ -276,4 +279,14 @@ export const searchOutputFormat = [
   "application/vnd.geo+json",
   "GML3",
   "GML2",
+];
+
+/** Image formats a display layer can ask its WMS for. */
+export const imageFormats = [
+  { title: "image/png", value: "image/png" },
+  { title: "image/png8", value: "image/png8" },
+  { title: "image/png; mode=8bit", value: "image/png; mode=8bit" },
+  { title: "image/jpeg", value: "image/jpeg" },
+  { title: "image/vnd.jpeg-png", value: "image/vnd.jpeg-png" },
+  { title: "image/vnd.jpeg-png8", value: "image/vnd.jpeg-png8" },
 ];

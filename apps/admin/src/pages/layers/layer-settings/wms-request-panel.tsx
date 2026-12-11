@@ -1,12 +1,17 @@
-import { FormGroup } from "@mui/material";
+import { FormGroup, MenuItem } from "@mui/material";
 import {
+  Controller,
   useWatch,
   type Control,
   type FieldValues,
   type UseFormRegister,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { TextFieldWithHelp } from "../../../components/form-components/field-label-with-help";
+import {
+  SelectWithHelp,
+  TextFieldWithHelp,
+} from "../../../components/form-components/field-label-with-help";
+import { imageFormats } from "../../../api/layers/types";
 import FormFieldGrid, {
   FormFieldRow,
 } from "../../../components/form-components/form-field-grid";
@@ -39,6 +44,7 @@ export default function WmsRequestPanel({
       panelTitleKeywords={settingsSearchLabels("services.settings.request")}
       keywords={[
         ...settingsSearchLabels(
+          "layers.imageFormat",
           "layers.hidpi",
           "layers.tiled",
           "layers.singleTile",
@@ -47,10 +53,13 @@ export default function WmsRequestPanel({
         ),
         "förfrågan",
         "request",
+        "bildformat",
+        "image format",
         "hidpi",
         "tiled",
       ]}
       fields={[
+        "imageFormat",
         "hidpi",
         "tiled",
         "singleTile",
@@ -61,6 +70,41 @@ export default function WmsRequestPanel({
     >
       <FormPanel title={t("services.settings.request")}>
         <FormFieldGrid>
+          <SettingsSearchField
+            labelKeys={["layers.imageFormat"]}
+            fields={["imageFormat"]}
+            synonyms={["bildformat", "image format", "format"]}
+            {...search}
+          >
+            <FormFieldRow>
+              <Controller
+                name="imageFormat"
+                control={control}
+                render={({ field }) => {
+                  const value = (field.value as string) ?? "";
+                  // A format the list doesn't have (from older configs)
+                  // stays selectable.
+                  const options = imageFormats.some((f) => f.value === value)
+                    ? imageFormats
+                    : [...imageFormats, { title: value, value }];
+                  return (
+                    <SelectWithHelp
+                      labelKey="layers.imageFormat"
+                      helpKey="layers.help.imageFormat"
+                      {...field}
+                      value={value}
+                    >
+                      {options.map((f) => (
+                        <MenuItem key={f.value} value={f.value}>
+                          {f.title}
+                        </MenuItem>
+                      ))}
+                    </SelectWithHelp>
+                  );
+                }}
+              />
+            </FormFieldRow>
+          </SettingsSearchField>
           <SettingsSearchField
             labelKeys={[
               "layers.hidpi",

@@ -622,7 +622,6 @@ export default function LayersList({
                       {t("layers.createDialog.serviceDefaults", {
                         url: selectedService.url,
                         version: selectedService.version,
-                        imageFormat: selectedService.imageFormat,
                         projection: selectedService.projection?.code ?? "—",
                       })}
                     </Typography>

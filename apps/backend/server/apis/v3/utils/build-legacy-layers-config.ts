@@ -271,7 +271,6 @@ function appendSearchLayerToWfs(
     type: service.type,
     serverType: service.serverType,
     version: service.version,
-    imageFormat: service.imageFormat,
     projection: service.projection
       ? { code: service.projection.code }
       : undefined,
@@ -339,7 +338,6 @@ export function toClientWfstLayer(
     type: service.type,
     serverType: service.serverType,
     version: service.version,
-    imageFormat: service.imageFormat,
     projection: service.projection
       ? { code: service.projection.code }
       : undefined,
@@ -496,7 +494,6 @@ function appendDisplayLayer(
     type: service.type,
     serverType: service.serverType,
     version: service.version,
-    imageFormat: service.imageFormat,
     projection: service.projection
       ? { code: service.projection.code }
       : undefined,
@@ -583,7 +580,7 @@ function appendDisplayLayer(
       customDpiList: Array.isArray(optionsRec.customDpiList)
         ? optionsRec.customDpiList
         : [],
-      imageFormat: svc.imageFormat ?? "image/png",
+      imageFormat: layer.imageFormat,
       serverType: svc.serverType ?? "geoserver",
       version: svc.version ?? "1.1.1",
       infoFormat:

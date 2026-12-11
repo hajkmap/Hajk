@@ -19,6 +19,7 @@ const DISPLAY_SCALAR_KEYS = [
   "tiled",
   "singleTile",
   "hidpi",
+  "imageFormat",
   "legendOptions",
   "legendUrl",
   "legendIconUrl",

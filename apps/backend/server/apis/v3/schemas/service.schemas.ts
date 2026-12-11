@@ -25,7 +25,12 @@ const ServiceTypeSchema = z.enum([
   "WMS",
   "WMTS",
 ]);
-const ServerTypeSchema = z.enum(["QGIS_SERVER", "GEOSERVER"]);
+const ServerTypeSchema = z.enum([
+  "QGIS_SERVER",
+  "GEOSERVER",
+  "MAPSERVER",
+  "ARCGIS",
+]);
 
 export const ServiceCreateSchema = z.object({
   name: z.string().min(1, "Service name is required"),
@@ -33,7 +38,6 @@ export const ServiceCreateSchema = z.object({
   type: ServiceTypeSchema,
   serverType: ServerTypeSchema.default("GEOSERVER"),
   version: z.string().default("1.3.0"),
-  imageFormat: z.string().default("image/png"),
   workspace: z.string().optional(),
   getMapUrl: z.string().optional(),
   comment: z.string().nullable().optional(),
@@ -49,7 +53,6 @@ export const ServiceUpdateSchema = z.object({
   type: ServiceTypeSchema.optional(),
   serverType: ServerTypeSchema.optional(),
   version: z.string().optional(),
-  imageFormat: z.string().optional(),
   workspace: z.string().optional(),
   getMapUrl: z.string().nullable().optional(),
   comment: z.string().nullable().optional(),

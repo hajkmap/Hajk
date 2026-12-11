@@ -8,6 +8,7 @@ const DISPLAY_DEFAULT_KEYS = new Set([
   "tiled",
   "singleTile",
   "hidpi",
+  "imageFormat",
   "legendOptions",
   "legendUrl",
   "legendIconUrl",
@@ -139,6 +140,7 @@ export function buildLayerUpdatePayload(
   return {
     ...base,
     hidpi: flat.hidpi,
+    imageFormat: flat.imageFormat,
     tiled: flat.tiled,
     singleTile: flat.singleTile,
     customRatio: flat.customRatio,

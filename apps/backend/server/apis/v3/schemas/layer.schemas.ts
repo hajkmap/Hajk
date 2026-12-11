@@ -13,7 +13,12 @@ const ServiceTypeSchema = z.enum([
   "WMS",
   "WMTS",
 ]);
-const ServerTypeSchema = z.enum(["QGIS_SERVER", "GEOSERVER"]);
+const ServerTypeSchema = z.enum([
+  "QGIS_SERVER",
+  "GEOSERVER",
+  "MAPSERVER",
+  "ARCGIS",
+]);
 const SearchOutputFormatSchema = z.enum([
   "application/json",
   "application/vnd.geo+json",
@@ -40,7 +45,6 @@ const ServiceSchema = z.object({
   type: ServiceTypeSchema,
   serverType: ServerTypeSchema.default("GEOSERVER"),
   version: z.string().default("1.3.0"),
-  imageFormat: z.string().default("image/png"),
   workspace: z.string().optional(),
   getMapUrl: z.string().optional(),
   comment: z.string().optional(),
@@ -105,6 +109,7 @@ export const LayerCreateSchema = z.object({
   tiled: z.boolean().default(false),
   singleTile: z.boolean().default(false),
   hidpi: z.boolean().default(false),
+  imageFormat: z.string().min(1).default("image/png"),
   legendOptions: z.string().optional(),
   legendUrl: z.string().optional(),
   legendIconUrl: z.string().optional(),
@@ -202,6 +207,7 @@ export const LayerUpdateSchema = z.object({
   tiled: z.boolean().optional(),
   singleTile: z.boolean().optional(),
   hidpi: z.boolean().optional(),
+  imageFormat: z.string().min(1).optional(),
   legendOptions: z.string().optional(),
   legendUrl: z.string().optional(),
   legendIconUrl: z.string().optional(),

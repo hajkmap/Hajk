@@ -154,7 +154,6 @@ export default function GeneralTab({
                         type: service.type,
                         url: service.url,
                         version: service.version,
-                        imageFormat: service.imageFormat,
                         projection: service.projection?.code ?? "—",
                       })}
                     </Typography>

@@ -59,6 +59,8 @@ export type ClientLayerBucket =
  * Admin-supported values:
  *   - `"GEOSERVER"`   → `"geoserver"`
  *   - `"QGIS_SERVER"` → `"qgis"`
+ *   - `"MAPSERVER"`   → `"mapserver"`
+ *   - `"ARCGIS"`      → `"arcgis"`
  *
  * The function is tolerant of legacy-admin-style values (already lowercased)
  * being passed in – they pass through unchanged so that a future migration
@@ -80,9 +82,11 @@ export function toClientServerType(
     case "qgis":
       return "qgis";
 
+    case "MAPSERVER":
     case "mapserver":
       return "mapserver";
 
+    case "ARCGIS":
     case "arcgis":
       return "arcgis";
 
@@ -141,7 +145,6 @@ export interface AdminServiceForClient {
   type: string;
   serverType: string | null | undefined;
   version: string | null | undefined;
-  imageFormat: string | null | undefined;
   projection?: { code: string } | null;
   workspace?: string | null;
   getMapUrl?: string | null;
@@ -156,7 +159,6 @@ export interface ClientServiceFields {
   url: string;
   serverType: ClientServerType | null;
   version: string | null;
-  imageFormat: string | null;
   projection: string | null;
   workspace: string | null;
   customGetMapUrl: string | null;
@@ -180,7 +182,6 @@ export function toClientServiceFields(
     url: service.url,
     serverType: toClientServerType(service.serverType),
     version: service.version ?? null,
-    imageFormat: service.imageFormat ?? null,
     projection: service.projection?.code ?? null,
     workspace: service.workspace ?? null,
     customGetMapUrl: service.getMapUrl ?? null,

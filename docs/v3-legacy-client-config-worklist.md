@@ -21,7 +21,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
 | 2   | InfoDialog has no content                          | ☑ Part 2                                   |
 | 3   | Layer info is lost                                 | ☑ Part 3                                   |
-| 4   | Per-layer settings merged into service             | ☐ decided, next (schema + seed)            |
+| 4   | Per-layer settings merged into service             | ☑ (this commit)                            |
 | 5   | Shared tools keep first map's options              | ☑ Part 4                                   |
 | 6   | Every map gets every search/edit layer             | ☑ Part 4                                   |
 | R1  | Seed stops at an unknown projection, silently      | ☑ (this commit)                            |
@@ -35,7 +35,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                    |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used             |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → 4 → R5, R6 → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → R5, R6 → R4 with M4 → 1b admin, 6 follow-ups → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -136,7 +136,7 @@ Fixed:
 On map_1 the info fields are now identical to v2. A database seeded earlier
 must be seeded again for `showMetadata` and attribution.
 
-### 4. ☐ Per-layer settings merged into the service
+### 4. ☑ Per-layer settings merged into the service
 
 In v3, image format, WMS version and server type belong to the service, so all
 layers of one service share them. map_1: 3 layers changed format (jpeg/png8 →
@@ -163,6 +163,33 @@ Decided (JW):
 - `showAttributeTableButton`: a DisplayLayer column; seed copies it.
 - Seed: layers whose version, server type or projection differ get separate
   services (instead of the last one read winning).
+
+Done:
+
+- **Schema** (+ migration `20261211120000_display_layer_image_format`, which
+  gives existing layers their service's format): `DisplayLayer.imageFormat`,
+  `Service.imageFormat` removed, `ServerType` + `MAPSERVER`, `ARCGIS`.
+- **Backend**: layer create/update take `imageFormat`; services no longer do.
+  The translator sends the layer's `imageFormat`, and maps the new server
+  types to `mapserver`/`arcgis`.
+- **Admin**: the image format moved from the service form to the layer's
+  "Request" panel (WMS), which also lists `image/png8` and keeps a format it
+  doesn't list. Server types MapServer and ArcGIS. The service summaries no
+  longer show a format.
+- **Seed**: `imageFormat` → the layer; `customGetMapUrl` → `Service.getMapUrl`;
+  `serverType` mapserver/arcgis kept; one service per url, type, version,
+  server type, projection and GetMap url (`default`'s App_Data: 141 services
+  instead of 107; the seed lists the urls that got several).
+- `showAttributeTableButton`: the admin (layer form) and the translator
+  already keep it in `DisplayLayer.options`, like `geoWebCache`, `keyword`
+  and `rotateMap`; only the seed dropped it. The seed now copies it there,
+  with `rotateMap`, instead of adding a column.
+- Found on the way: the seed dropped a vector layer's style, filter and data
+  format (`sldText`, `filterable`, `fillColor` …), which the translator reads
+  from `DisplayLayer.options`. The seed now copies them.
+
+On `default`, image format, version, server type, projection, GetMap url,
+`showAttributeTableButton` and the vector options are now as in v2.
 
 ### 5. ☑ Shared tools keep the first map's options
 

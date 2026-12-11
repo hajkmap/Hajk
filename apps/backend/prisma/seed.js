@@ -565,6 +565,81 @@ async function serviceProjectionCode(code) {
   return DEFAULT_PROJECTION_CODE;
 }
 
+/** A layers.json `serverType` as a ServerType; a service type's default. */
+function toServerType(serverType, type) {
+  switch (String(serverType ?? "").toLowerCase()) {
+    case "qgis":
+      return "QGIS_SERVER";
+    case "mapserver":
+      return "MAPSERVER";
+    case "arcgis":
+      return "ARCGIS";
+    case "geoserver":
+      return "GEOSERVER";
+    default:
+      return type === "ARCGIS" ? "ARCGIS" : "GEOSERVER";
+  }
+}
+
+/** The fields of the service a layers.json layer is on. */
+function legacyServiceFields(type, layer) {
+  return {
+    type,
+    url: layer.url,
+    serverType: toServerType(layer.serverType, type),
+    version: layer.version || undefined,
+    getMapUrl: textOrUndefined(layer.customGetMapUrl),
+    projection: layer.projection || DEFAULT_PROJECTION_CODE,
+  };
+}
+
+/** Equal for layers that can share a service. */
+const serviceKey = (fields) =>
+  JSON.stringify([
+    fields.type,
+    fields.url,
+    fields.serverType,
+    fields.version ?? null,
+    fields.getMapUrl ?? null,
+    fields.projection,
+  ]);
+
+/**
+ * A vector layer's options that the translator reads from DisplayLayer.options
+ * (style, filter, data format …), as layers.json has them.
+ */
+const VECTOR_OPTION_KEYS = [
+  "dataFormat",
+  "content",
+  "icon",
+  "symbolXOffset",
+  "symbolYOffset",
+  "pointSize",
+  "lineWidth",
+  "lineStyle",
+  "lineColor",
+  "fillColor",
+  "sldUrl",
+  "sldText",
+  "sldStyle",
+  "filterable",
+  "filterAttribute",
+  "filterComparer",
+  "filterValue",
+  "displayFields",
+  "secondaryLabelFields",
+  "shortDisplayFields",
+];
+
+function vectorOptionsFromLegacyLayer(layer) {
+  return Object.fromEntries(
+    VECTOR_OPTION_KEYS.filter((key) => layer[key] !== undefined).map((key) => [
+      key,
+      layer[key],
+    ])
+  );
+}
+
 const extractServiceTypeFromKey = (key) => {
   switch (key) {
     case "wmtslayers":
@@ -597,7 +672,9 @@ async function readAndPopulateLayers() {
     const text = await fs.promises.readFile(pathToFile, "utf-8");
     const layersCollection = await JSON.parse(text);
 
-    const servicesCollection = [];
+    // serviceKey() -> the service's fields and owner.
+    const servicesCollection = new Map();
+    const serviceIdByKey = new Map();
 
     for (const [key, layers] of Object.entries(layersCollection)) {
       // Prisma behaves better (uses default values) if the supplied value is undefined instead of null.. Let's do some cleanup.
@@ -605,45 +682,49 @@ async function readAndPopulateLayers() {
 
       const type = extractServiceTypeFromKey(key);
 
-      // Extract unique `url` values from the layers
-      const services = [
-        ...cleanedLayers.map((layer) => {
-          return {
-            type,
-            serverType:
-              layer.serverType === "qgis" ? "QGIS_SERVER" : "GEOSERVER",
-            url: layer.url,
-            version: layer.version || undefined,
-            projection: layer.projection || DEFAULT_PROJECTION_CODE,
+      // One service per url and type, and per version, server type,
+      // projection and GetMap url where the layers on a url differ in them.
+      for (const layer of cleanedLayers) {
+        const fields = legacyServiceFields(type, layer);
+        const key = serviceKey(fields);
+        if (!servicesCollection.has(key)) {
+          servicesCollection.set(key, {
+            fields,
             owner: layer.owner || layer.infoOwner,
-            name: generateRandomName(),
-          };
-        }),
-      ];
-
-      // Modify services array, keep only those objects that have
-      // a unique url property.
-      const uniqueServices = [
-        ...new Map(services.map((item) => [item.url, item])).values(),
-      ];
-
-      servicesCollection.push(...uniqueServices);
+          });
+        }
+      }
     }
 
-    for (const { owner, projection, ...service } of servicesCollection) {
-      await prisma.service.create({
+    for (const [key, { fields, owner }] of servicesCollection) {
+      const { projection, ...service } = fields;
+      const created = await prisma.service.create({
         data: {
           ...service,
+          name: generateRandomName(),
           metadata: { create: { owner: owner, created: new Date() } },
           projection: {
             connect: { code: await serviceProjectionCode(projection) },
           },
         },
       });
+      serviceIdByKey.set(key, created.id);
     }
 
-    const servicesInDB = await prisma.service.findMany();
-    console.log(`Created ${servicesInDB.length} services`);
+    console.log(`Created ${servicesCollection.size} services`);
+    const servicesPerUrl = new Map();
+    for (const { fields } of servicesCollection.values()) {
+      const urlKey = `${fields.type} ${fields.url}`;
+      servicesPerUrl.set(urlKey, (servicesPerUrl.get(urlKey) ?? 0) + 1);
+    }
+    const splitUrls = [...servicesPerUrl].filter(([, count]) => count > 1);
+    if (splitUrls.length > 0) {
+      console.log(
+        `Layers on these urls differ in version, server type, projection or GetMap url, so the url has several services:\n  ${splitUrls
+          .map(([urlKey, count]) => `${urlKey} (${count})`)
+          .join("\n  ")}`
+      );
+    }
 
     // Loop through each layer and create them in the database
     for (const [key, layers] of Object.entries(layersCollection)) {
@@ -666,9 +747,9 @@ async function readAndPopulateLayers() {
       const layerKind = LAYER_KIND_BY_JSON_KEY[key];
 
       for (const layer of cleanedLayers) {
-        const service = await prisma.service.findFirst({
-          where: { url: layer.url, type },
-        });
+        const service = {
+          id: serviceIdByKey.get(serviceKey(legacyServiceFields(type, layer))),
+        };
 
         const selectedLayers = Array.isArray(layer.layers)
           ? layer.layers
@@ -741,6 +822,9 @@ async function readAndPopulateLayers() {
           const options = {
             useCustomDpiList: layer.useCustomDpiList,
             customDpiList: layer.customDpiList,
+            showAttributeTableButton: layer.showAttributeTableButton,
+            rotateMap: layer.rotateMap,
+            ...(type === "VECTOR" ? vectorOptionsFromLegacyLayer(layer) : {}),
             ...(legacyWmts ? { wmts: legacyWmts } : {}),
           };
 
@@ -763,6 +847,7 @@ async function readAndPopulateLayers() {
               singleTile: layer.singleTile,
               tiled: layer.tiled,
               hidpi: layer.hidpi,
+              imageFormat: textOrUndefined(layer.imageFormat),
               style: layer.style,
               hideExpandArrow: layer.hideExpandArrow,
               // The info button in the client's layerswitcher.

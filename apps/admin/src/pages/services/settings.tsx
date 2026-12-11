@@ -38,7 +38,6 @@ import {
   ServiceUpdateInput,
   serverTypes,
   versions,
-  imageFormats,
   useProjections,
   useServiceCapabilities,
 } from "../../api/services";
@@ -201,7 +200,6 @@ export default function ServiceSettings() {
         type: service.type ?? "",
         serverType: service.serverType ?? "",
         version: service.version ?? "",
-        imageFormat: service.imageFormat ?? "",
         workspace: service.workspace ?? "All",
         getMapUrl: service.getMapUrl ?? "",
         comment: service.comment ?? "",
@@ -334,7 +332,6 @@ export default function ServiceSettings() {
         type: serviceData.type,
         serverType: serviceData.serverType,
         version: serviceData.version,
-        imageFormat: serviceData.imageFormat,
         workspace: serviceData.workspace,
         getMapUrl: serviceData.getMapUrl,
         comment: serviceData.comment,
@@ -806,20 +803,17 @@ export default function ServiceSettings() {
                 ...settingsSearchLabels(
                   "services.getMapUrl",
                   "services.version",
-                  "services.imageFormats",
                   "services.coordinateSystem",
                 ),
                 "förfrågan",
                 "request",
                 "getmap",
-                "bildformat",
                 "projektion",
                 "projection",
               ]}
               fields={[
                 "getMapUrl",
                 "version",
-                "imageFormat",
                 "projection.code",
               ]}
               allValues={showSearchUi ? getValues() : undefined}
@@ -865,34 +859,6 @@ export default function ServiceSettings() {
                             {versions.map((v) => (
                               <MenuItem key={v.value} value={v.value}>
                                 {v.title}
-                              </MenuItem>
-                            ))}
-                          </SelectWithHelp>
-                        )}
-                      />
-                    </FormFieldRow>
-                  </SettingsSearchField>
-                  <SettingsSearchField
-                    labelKeys={["services.imageFormats"]}
-                    fields={["imageFormat"]}
-                    synonyms={["bildformat", "image format"]}
-                    searchTerm={settingsSearchTerm}
-                    allValues={showSearchUi ? getValues() : undefined}
-                  >
-                    <FormFieldRow>
-                      <Controller
-                        name="imageFormat"
-                        control={control}
-                        render={({ field }) => (
-                          <SelectWithHelp
-                            labelKey="services.imageFormats"
-                            helpKey="services.help.imageFormat"
-                            {...field}
-                            value={(field.value as string) ?? ""}
-                          >
-                            {imageFormats.map((f) => (
-                              <MenuItem key={f.value} value={f.value}>
-                                {f.title}
                               </MenuItem>
                             ))}
                           </SelectWithHelp>
