@@ -15,21 +15,21 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | #   | Item                                               | Status                                      |
 | --- | -------------------------------------------------- | ------------------------------------------- |
 | 1   | Layer ids in tool options                          | ☑ `68110bfdf`                               |
-| 1b  | Search tool without `layers`; no `selectedSources` | ☐ must; do with 6                           |
+| 1b  | Search tool without `layers`; no `selectedSources` | ◐ backend done; admin needs a layer picker  |
 | 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                      |
 | 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias             |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                      |
 | 2   | InfoDialog has no content                          | ☑ Part 2                                    |
-| 3   | Layer info is lost                                 | ☑ (this commit)                             |
+| 3   | Layer info is lost                                 | ☑ Part 3                                    |
 | 4   | Per-layer settings merged into service             | ☐ serious: per-layer `imageFormat` (schema) |
-| 5   | Shared tools keep first map's options              | ☐ seed: keep per-map overrides              |
-| 6   | Every map gets every search/edit layer             | ☐ super-important                           |
+| 5   | Shared tools keep first map's options              | ☑ (this commit, with 6)                     |
+| 6   | Every map gets every search/edit layer             | ☑ (this commit)                             |
 | M1  | `map.logo` lost its leading `/`                    | ☐ keep it as before                         |
 | M2  | `map.measurementMethod` missing in v3              | ☐ add                                       |
 | M3  | `internalLayerName` sent to Client                 | ☐ remove from `/public`                     |
 | M4  | `themeMapHeaderCaption` as MapSwitcher title       | ☐ remove it; map title is used              |
 
-Order: ~~2~~ → ~~3~~ → 6 with 1b → 5 → 4 (schema decision first) → 1c–1e → minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → 4 (schema decision first) → 1b admin, 6 follow-ups → 1c–1e → minor.
 
 ## Bugs
 
@@ -70,12 +70,12 @@ A database seeded before `68110bfdf` must be seeded again.
 
 > _JW comment:_ All followups, b-e, are important to fix.
 
-- 1b ☐ A search tool made in the new admin has no `layers` option (the form has
-  no layer picker; search layers are set per map). Client's
-  `overrideGlobalSearchConfig` calls `.find` on it: check whether Client
-  crashes, and if so let the translator fill `layers` from the map's search
-  layers. Likewise, the admin can't set `selectedSources` (WMS layers as
-  search sources).
+- 1b ◐ A search tool made in the new admin has no `layers` option (the form has
+  no layer picker). Client's `overrideGlobalSearchConfig` calls `.find` on it
+  and would crash. **Backend done** (with 6): the translator gives Client
+  `layers: []` then. **Still open (admin):** the search form needs a picker for
+  its search layers (`layers`, like edit's `activeServices`) and for
+  `selectedSources` (WMS layers as search sources).
 - 1c ☐ Map links that name layers (`l=`/`gl=` in documenthandler documents and
   menus, infoclick templates, links on other sites) still hold layers.json ids.
 - 1d ☐ Saved state in users' browsers (bookmarks, favorites) holds old ids.
@@ -139,23 +139,67 @@ seed should split services when these differ, and check the layers visually.
 
 > _JW comment:_ This is quite serious, I think we must reconsider. It's very probable that we'd want to use at least different `imageFormat` on different layers comming from the same service.
 
-### 5. ☐ Shared tools keep the first map's options (needs larger App_Data)
+### 5. ☑ Shared tools keep the first map's options
 
-The seed creates each tool type once and links it to every map, with the
-options of the first map file read; only target/position/width/height are kept
-per map. Other maps lose their own options: search layers, documenthandler
-menus, infodialogs etc. Only visible with more than one map; check with the
-real App_Data.
+The seed created each tool type once and linked it to every map, with the
+options of the first map file read; only target/position/width/height were
+kept per map. Other maps lost their own options: search layers,
+documenthandler menus, infodialogs etc.
 
 > _JW comment:_ This _can_ be as intended. We want to inherit a lot from one place, but overriding (per map) shoud be possible.
 
-### 6. ☐ Every map gets every search and editing layer
+Fixed with 6: the seed makes **one tool instance per distinct set of options**
+of a tool type. Maps whose map files give a tool the same options (apart from
+target, position, width, height, active) share one instance; a map with other
+options, or other `visibleForGroups`, gets its own. Where a type has more than
+one instance, each gets an `internalName` from its maps, e.g.
+`search (map_1, map_2)`. Per-map overrides (`ToolsOnMaps.options`) stay
+possible in the admin.
 
-The seed attaches all search/editing layers to every map, and the translator
-also adds those not on the map. In v2, the search tool's `layers` picked a
+### 6. ☑ Every map gets every search and editing layer
+
+The seed attached all search/editing layers to every map, and the translator
+also added those not on the map. In v2, the search tool's `layers` picked a
 subset per map. Ties in with 1b and 5.
 
 > _JW comment:_ Super-important.
+
+Decided: a **tool instance holds its own set of search or editing layers**,
+as edit already does with `activeServices`: the admin makes a search tool
+with some search layers and puts that tool on any number of maps. Other tools
+that use search layers pick their own subset into their own instance (they
+may reuse the same services). A map's search and editing layers are those its
+tools name; nothing else. That is also what v2 did
+(`getMapWithLayers`).
+
+Fixed:
+
+- **Translator**: the map gets the search and editing layers named by its
+  tools (`utils/tool-layer-refs.ts`: `search.layers`,
+  `edit`/`attributeeditor.activeServices`, `collector.serviceId`), after the
+  AD wash, in the order the tools name them. LayerInstances of search/editing
+  layers are no longer read. A search tool without `layers` gets `[]` (1b).
+- **AD**: `washClientTools` drops the search tool's `layers` entries whose
+  `visibleForGroups` the user isn't in, as v2 did.
+- **Seed**: no longer attaches every search/editing layer to every map (no
+  search/editing LayerInstances at all); one tool instance per distinct
+  options (see 5).
+
+Checked with map_1 (same as v2) and with a two-map App_Data where map_2's
+search tool has no layers and layers.json has an unused WFS layer: map_2 gets
+no `wfslayers`, as in v2, and gets its own search instance; print (only
+`target` differs) stays shared.
+
+Follow-ups (☐):
+
+- The map-level search/editing LayerInstances are now unused:
+  `PUT /maps/:name/layers` (`map.service.ts`), the admin's
+  `updateMapLayers`/`useUpdateMapLayers`, and the usage counts in
+  `layer.service.ts` (`getUsageSummary`, `getUsageByLayerId`) and
+  `map.service.ts`, which now show a search/editing layer as unused on every
+  map. Usage should come from the tools that name the layer; then remove the
+  map-level ones.
+- The admin's search form needs its layer picker (1b).
 
 ## Minor
 

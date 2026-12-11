@@ -84,8 +84,8 @@ async function washEntries(
 }
 
 /**
- * The tools, each with only the activeServices (editing services), FME
- * products and list entries (InfoDialog's dialogs) `user` may see.
+ * The tools, each with only the activeServices (editing services), search
+ * layers, FME products and list entries (InfoDialog's dialogs) `user` may see.
  */
 export async function washClientTools(
   tools: ClientTool[],
@@ -108,7 +108,7 @@ export async function washClientTools(
       washed.push(tool);
       continue;
     }
-    const { activeServices, products } = options;
+    const { activeServices, products, layers } = options;
     washed.push({
       ...tool,
       options: {
@@ -120,6 +120,11 @@ export async function washClientTools(
                 user,
                 `${tool.type} service`
               ),
+            }
+          : {}),
+        ...(tool.type === "search" && Array.isArray(layers)
+          ? {
+              layers: await washEntries(layers, user, "search layer"),
             }
           : {}),
         ...(Array.isArray(products)

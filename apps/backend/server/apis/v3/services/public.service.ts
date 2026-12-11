@@ -11,6 +11,7 @@ import {
   buildClientToolsForMap,
 } from "../utils/build-client-map-config.ts";
 import { washClientTools } from "../utils/group-visibility.ts";
+import { layerIdsNamedByTools } from "../utils/tool-layer-refs.ts";
 import { onlyAvailable, requireAvailableMap } from "../utils/availability.ts";
 import { grabBoolean } from "../../../common/utils/dot-env-helpers.ts";
 
@@ -74,6 +75,12 @@ class PublicService {
     // for both the layer definitions and the layerswitcher.
     const layerTree = await buildClientLayerTreeForMap(mapName, adUser);
 
+    const toolsPromise = buildClientToolsForMap(
+      mapName,
+      layerTree,
+      adUser
+    ).then((tools) => washClientTools(tools, adUser));
+
     const [
       layersConfig,
       analytics,
@@ -82,7 +89,15 @@ class PublicService {
       tools,
       userSpecificMaps,
     ] = await Promise.all([
-      buildLegacyLayersConfigForMap(mapName, layerTree, adUser),
+      // The map's search and editing layers are those its tools name.
+      toolsPromise.then((tools) =>
+        buildLegacyLayersConfigForMap(
+          mapName,
+          layerTree,
+          layerIdsNamedByTools(tools),
+          adUser
+        )
+      ),
       Promise.resolve(
         ["plausible", "matomo"].includes(process.env.ANALYTICS_TYPE as string)
           ? getAnalyticsOptionsFromDotEnv()
@@ -90,9 +105,7 @@ class PublicService {
       ),
       buildClientMapForMap(mapName),
       buildClientProjectionsForMap(mapName),
-      buildClientToolsForMap(mapName, layerTree, adUser).then((tools) =>
-        washClientTools(tools, adUser)
-      ),
+      toolsPromise,
       this.#getAllMaps(adUser),
     ]);
 

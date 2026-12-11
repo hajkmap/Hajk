@@ -602,6 +602,15 @@ export async function buildClientToolsForMap(
         };
       }
 
+      // The client reads the search tool's layers as a list.
+      if (entry.tool.type === "search" && !Array.isArray(options.layers)) {
+        return {
+          type: entry.tool.type,
+          index: entry.index,
+          options: { ...options, layers: [] },
+        };
+      }
+
       return {
         type: entry.tool.type,
         index: entry.index,

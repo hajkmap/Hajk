@@ -9,6 +9,7 @@ import {
   type ClientLayerBucket,
 } from "./to-client-format.ts";
 import type { ClientLayerTree } from "./build-client-layer-tree.ts";
+import type { ToolLayerIds } from "./tool-layer-refs.ts";
 
 const logger = log4js.getLogger("util.build-legacy-layers-config");
 
@@ -262,8 +263,7 @@ const mapPlacementFilter = (
 
 function appendSearchLayerToWfs(
   out: HajkLegacyLayersConfigDocument,
-  searchLayer: SearchLayerWithRelations,
-  instance?: { zIndex: number; visibleAtStart: boolean }
+  searchLayer: SearchLayerWithRelations
 ) {
   const service = searchLayer.service;
   const svc = toClientServiceFields({
@@ -307,13 +307,7 @@ function appendSearchLayerToWfs(
     infoUrl: metadata?.url ?? null,
     infoUrlText: metadata?.urlTitle ?? null,
     infoOwner: metadata?.owner ?? null,
-    zIndex:
-      instance && instance.zIndex !== 0
-        ? instance.zIndex
-        : searchLayer.zIndex !== 0
-          ? searchLayer.zIndex
-          : null,
-    visibleAtStart: instance?.visibleAtStart,
+    zIndex: searchLayer.zIndex !== 0 ? searchLayer.zIndex : null,
     secondaryLabelFields: commaFields(infClick?.secondaryLabelFields),
     shortDisplayFields: commaFields(infClick?.shortDisplayFields),
     serverType: svc.serverType,
@@ -326,20 +320,18 @@ function appendSearchLayerToWfs(
 
 function appendEditingLayerToWfst(
   out: HajkLegacyLayersConfigDocument,
-  editingLayer: EditingLayerWithRelations,
-  instance?: { zIndex: number }
+  editingLayer: EditingLayerWithRelations
 ) {
-  out.wfstlayers.push(toClientWfstLayer(editingLayer, instance));
+  out.wfstlayers.push(toClientWfstLayer(editingLayer));
 }
 
 /**
- * An editing layer as the client's `wfstlayers` have it. On a map, `instance`
- * is its placement there. The id is the layer's own, which tool options
- * (activeServices, serviceId) and the ogc endpoints name.
+ * An editing layer as the client's `wfstlayers` have it. The id is the
+ * layer's own, which tool options (activeServices, serviceId) and the ogc
+ * endpoints name.
  */
 export function toClientWfstLayer(
-  editingLayer: EditingLayerWithRelations,
-  instance?: { zIndex: number }
+  editingLayer: EditingLayerWithRelations
 ): Record<string, unknown> {
   const service = editingLayer.service;
   const svc = toClientServiceFields({
@@ -367,7 +359,7 @@ export function toClientWfstLayer(
     layers: selected,
     layer: selected[0] ?? "",
     geometryField: editingLayer.geometryField ?? "geom",
-    zIndex: instance && instance.zIndex !== 0 ? instance.zIndex : null,
+    zIndex: null,
     ...getWfstEditingFields(optionsRec),
   };
 }
@@ -395,88 +387,42 @@ export interface DisplayLayerPlacement {
 /**
  * @param layerTree the map's layer tree: its layers, one per placement, and
  * the client ids of its background layers.
+ * @param toolLayerIds the search and editing layers the map's tools name (see
+ * layerIdsNamedByTools). The map gets these, and no others.
  * @param adUser the AD account the client's request runs as, if any.
  */
 export async function buildLegacyLayersConfigForMap(
   mapName: string,
   layerTree: Pick<ClientLayerTree, "placements" | "backgroundIds">,
+  toolLayerIds: ToolLayerIds,
   adUser: string | undefined
 ): Promise<HajkLegacyLayersConfigDocument> {
   const { placements: treePlacements, backgroundIds } = layerTree;
-  const allInstances = await prisma.layerInstance.findMany({
-    where: {
-      AND: [
-        mapPlacementFilter(mapName),
-        {
-          OR: [
-            {
-              displayLayer: {
-                deletedAt: null,
-                service: { deletedAt: null },
-              },
-            },
-            {
-              searchLayer: {
-                deletedAt: null,
-                service: { deletedAt: null },
-              },
-            },
-            {
-              editingLayer: {
-                deletedAt: null,
-                service: { deletedAt: null },
-              },
-            },
-          ],
-        },
-      ],
-    },
-    orderBy: { zIndex: "asc" },
-    include: {
-      displayLayer: {
-        include: {
-          service: { include: { projection: true } },
-          metadata: true,
-          infoClickSettings: true,
-        },
-      },
-      searchLayer: {
-        include: {
-          service: { include: { projection: true } },
-          metadata: true,
-          infoClickSettings: true,
-        },
-      },
-      editingLayer: {
-        include: { service: { include: { projection: true } } },
-      },
-    },
-  });
-  // Layers the user doesn't get now are left out, as deleted ones are.
-  const instances: typeof allInstances = [];
-  for (const inst of allInstances) {
-    const layer = inst.displayLayer ?? inst.searchLayer ?? inst.editingLayer;
-    if (layer !== null && (await isLayerAvailable(layer, adUser))) {
-      instances.push(inst);
-    }
-  }
-
-  const searchLayerIdsOnMap = instances
-    .map((inst) => inst.searchLayerId)
-    .filter((id): id is string => Boolean(id));
-
-  const editingLayerIdsOnMap = instances
-    .map((inst) => inst.editingLayerId)
-    .filter((id): id is string => Boolean(id));
-
-  const searchLayers = await onlyAvailableLayers(
-    await prisma.searchLayer.findMany({
+  const [backgroundInstances, searchLayers, editingLayers] = await Promise.all([
+    prisma.layerInstance.findMany({
       where: {
+        AND: [
+          mapPlacementFilter(mapName),
+          { usage: UseType.BACKGROUND },
+          { displayLayer: { deletedAt: null, service: { deletedAt: null } } },
+        ],
+      },
+      orderBy: { zIndex: "asc" },
+      include: {
+        displayLayer: {
+          include: {
+            service: { include: { projection: true } },
+            metadata: true,
+            infoClickSettings: true,
+          },
+        },
+      },
+    }),
+    prisma.searchLayer.findMany({
+      where: {
+        id: { in: toolLayerIds.search },
         deletedAt: null,
         service: { deletedAt: null },
-        ...(searchLayerIdsOnMap.length > 0
-          ? { id: { notIn: searchLayerIdsOnMap } }
-          : {}),
       },
       include: {
         service: { include: { projection: true } },
@@ -484,65 +430,50 @@ export async function buildLegacyLayersConfigForMap(
         infoClickSettings: true,
       },
     }),
-    adUser
-  );
-
-  const editingLayers = await onlyAvailableLayers(
-    await prisma.editingLayer.findMany({
+    prisma.editingLayer.findMany({
       where: {
+        id: { in: toolLayerIds.editing },
         deletedAt: null,
         service: { deletedAt: null },
-        ...(editingLayerIdsOnMap.length > 0
-          ? { id: { notIn: editingLayerIdsOnMap } }
-          : {}),
       },
       include: { service: { include: { projection: true } } },
     }),
-    adUser
-  );
-
-  if (
-    instances.length === 0 &&
-    searchLayers.length === 0 &&
-    editingLayers.length === 0 &&
-    treePlacements.length === 0
-  ) {
-    return emptyBuckets();
-  }
+  ]);
 
   const out = emptyBuckets();
 
-  for (const inst of instances) {
-    if (inst.searchLayer) {
-      appendSearchLayerToWfs(out, inst.searchLayer, inst);
-      continue;
+  // Layers the user doesn't get now are left out, as deleted ones are.
+  for (const inst of backgroundInstances) {
+    if (
+      inst.displayLayer &&
+      (await isLayerAvailable(inst.displayLayer, adUser))
+    ) {
+      appendDisplayLayer(out, {
+        ...inst,
+        id: backgroundIds.get(inst.id) ?? inst.id,
+      });
     }
-
-    if (inst.editingLayer) {
-      appendEditingLayerToWfst(out, inst.editingLayer, inst);
-      continue;
-    }
-
-    // A map's display layers are its tree's; only its background layers
-    // are layer instances.
-    if (inst.usage !== UseType.BACKGROUND) {
-      continue;
-    }
-    appendDisplayLayer(out, {
-      ...inst,
-      id: backgroundIds.get(inst.id) ?? inst.id,
-    });
   }
 
   for (const placement of treePlacements) {
     appendDisplayLayer(out, placement);
   }
 
-  for (const searchLayer of searchLayers) {
+  // In the order the tools name them.
+  const byId = <T extends { id: string }>(layers: T[], ids: string[]) =>
+    ids.flatMap((id) => layers.filter((layer) => layer.id === id));
+
+  for (const searchLayer of await onlyAvailableLayers(
+    byId(searchLayers, toolLayerIds.search),
+    adUser
+  )) {
     appendSearchLayerToWfs(out, searchLayer);
   }
 
-  for (const editingLayer of editingLayers) {
+  for (const editingLayer of await onlyAvailableLayers(
+    byId(editingLayers, toolLayerIds.editing),
+    adUser
+  )) {
     appendEditingLayerToWfst(out, editingLayer);
   }
 

@@ -233,10 +233,52 @@ const PER_MAP_TOOL_TYPES = new Set(["layerswitcher"]);
 const jsonToDisplayLayerId = new Map();
 const jsonToSearchLayerId = new Map();
 const jsonToEditingLayerId = new Map();
-/** Shared catalog tools keyed by type (created once, linked to many maps). */
-const seededToolsByType = new Map();
-/** Their AD groups, to tell when a later map file names others. */
-const seededToolAdGroups = new Map();
+/**
+ * Tool instances by toolInstanceKey(): maps whose map files give a tool the
+ * same options share one instance; other options make another instance.
+ */
+const seededToolsByKey = new Map();
+/** Each seeded tool instance's type and maps, to name them. */
+const seededToolMaps = new Map();
+
+/** Tool options that are the map's own: ToolsOnMaps keeps them, per map. */
+const PER_MAP_TOOL_OPTION_KEYS = new Set([
+  "target",
+  "position",
+  "width",
+  "height",
+  "active",
+]);
+
+/** JSON with the object keys sorted, so equal options give equal text. */
+function stableStringify(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(",")}]`;
+  }
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .sort()
+      .filter((key) => value[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/** Equal for two map files' tools that can share one tool instance. */
+function toolInstanceKey(type, toolOptions) {
+  const { visibleForGroups, ...options } = toolOptions;
+  const shared = Object.fromEntries(
+    Object.entries(options).filter(
+      ([key]) => !PER_MAP_TOOL_OPTION_KEYS.has(key)
+    )
+  );
+  return stableStringify({
+    type,
+    visibleForGroups: [...adGroupsOf(visibleForGroups)].sort(),
+    options: shared,
+  });
+}
 
 const generateRandomName = () => {
   const adjectives = [
@@ -352,8 +394,9 @@ async function readMapConfigAndPopulateMap(file) {
   );
 
   // Tools are a shared catalog (ToolsOnMaps links them to maps), matching
-  // map-duplicate behaviour. Reuse by type across maps; layerswitcher stays
-  // per-map because its options carry that map's groups/baselayers.
+  // map-duplicate behaviour. Maps whose tool of a type has the same options
+  // share one instance; layerswitcher stays per-map because its options carry
+  // that map's groups/baselayers.
   console.log("Creating tools…");
   const toolsToConnectToMap = [];
   const toolIdsOnThisMap = new Set();
@@ -388,7 +431,8 @@ async function readMapConfigAndPopulateMap(file) {
     }
 
     const perMap = PER_MAP_TOOL_TYPES.has(toolType);
-    let toolId = !perMap ? seededToolsByType.get(toolType) : undefined;
+    const key = toolInstanceKey(toolType, toolOptions);
+    let toolId = !perMap ? seededToolsByKey.get(key) : undefined;
 
     if (toolId == null) {
       const { visibleForGroups, ...instanceOptions } = toolOptions;
@@ -402,23 +446,13 @@ async function readMapConfigAndPopulateMap(file) {
         },
       });
       toolId = tool.id;
+      seededToolMaps.set(toolId, { type: toolType, maps: [] });
 
       if (!perMap) {
-        seededToolsByType.set(toolType, toolId);
-        seededToolAdGroups.set(toolType, adGroups);
+        seededToolsByKey.set(key, toolId);
       }
     } else {
       console.log(`  Reusing existing ${toolType} tool #${toolId}`);
-      if (
-        !sameAdGroups(
-          seededToolAdGroups.get(toolType),
-          adGroupsOf(toolOptions.visibleForGroups)
-        )
-      ) {
-        console.warn(
-          `Map "${file}": tool ${toolType} has other visibleForGroups than on the map it was first read from; the shared tool keeps the first map's (check it in admin).`
-        );
-      }
     }
 
     // Same shared tool must not be linked twice to one map (@@id mapName+toolId).
@@ -429,6 +463,7 @@ async function readMapConfigAndPopulateMap(file) {
       continue;
     }
     toolIdsOnThisMap.add(toolId);
+    seededToolMaps.get(toolId).maps.push(file);
 
     toolsToConnectToMap.push({
       toolId,
@@ -780,70 +815,6 @@ function resolveDisplayLayerId(jsonOrPrismaId) {
     return null;
   }
   return jsonToDisplayLayerId.get(jsonOrPrismaId) ?? jsonOrPrismaId;
-}
-
-/**
- * Search/editing layers from layers.json are global (not listed in map group trees).
- * Create a LayerInstance per map so usage APIs and legacy export can resolve them via
- * searchLayerId / editingLayerId like displayLayerId.
- */
-async function populateSearchAndEditingLayerInstances() {
-  const maps = await prisma.map.findMany({ select: { id: true, name: true } });
-  if (maps.length === 0) {
-    console.log("No maps — skipping search/editing LayerInstance seeding");
-    return;
-  }
-
-  let searchInstanceCount = 0;
-  let editingInstanceCount = 0;
-
-  for (const searchLayerId of jsonToSearchLayerId.values()) {
-    const searchLayer = await prisma.searchLayer.findUnique({
-      where: { id: searchLayerId },
-      select: { zIndex: true },
-    });
-
-    for (const map of maps) {
-      const existing = await prisma.layerInstance.findFirst({
-        where: { searchLayerId, mapId: map.id },
-      });
-      if (existing) continue;
-
-      await prisma.layerInstance.create({
-        data: {
-          searchLayerId,
-          mapId: map.id,
-          infoClickActive: false,
-          zIndex: searchLayer?.zIndex ?? 0,
-        },
-      });
-      searchInstanceCount++;
-    }
-  }
-
-  for (const editingLayerId of jsonToEditingLayerId.values()) {
-    for (const map of maps) {
-      const existing = await prisma.layerInstance.findFirst({
-        where: { editingLayerId, mapId: map.id },
-      });
-      if (existing) continue;
-
-      await prisma.layerInstance.create({
-        data: {
-          editingLayerId,
-          mapId: map.id,
-          infoClickActive: false,
-        },
-      });
-      editingInstanceCount++;
-    }
-  }
-
-  if (searchInstanceCount > 0 || editingInstanceCount > 0) {
-    console.log(
-      `Created ${searchInstanceCount} search and ${editingInstanceCount} editing LayerInstances across ${maps.length} map(s)`
-    );
-  }
 }
 
 /** True when `from` can reach `to` by following child edges. */
@@ -1600,7 +1571,9 @@ async function remapLayerswitcherToolOptionsLayerIds() {
 /**
  * Tool options other than the layerswitcher's that name layers by their
  * layers.json id, and which kind of layer each names. The admin stores the
- * new id of that kind of layer in them, and the client gets these ids.
+ * new id of that kind of layer in them, and the client gets these ids. The
+ * search and editing ones decide a map's search and editing layers, see
+ * TOOL_LAYER_REFS in server/apis/v3/utils/tool-layer-refs.ts.
  */
 const TOOL_OPTION_LAYER_REFS = {
   search: { layers: "search", selectedSources: "display" },
@@ -1696,6 +1669,32 @@ async function remapToolOptionsLayerIds() {
   }
 }
 
+/**
+ * Gives the instances of a tool type that has more than one an internal name
+ * from the maps they are on, e.g. "search (map_1, map_2)", for the admin.
+ */
+async function nameToolInstances() {
+  const countByType = new Map();
+  for (const { type } of seededToolMaps.values()) {
+    countByType.set(type, (countByType.get(type) ?? 0) + 1);
+  }
+  for (const [id, { type, maps }] of seededToolMaps) {
+    if (countByType.get(type) < 2) continue;
+    await prisma.toolInstance.update({
+      where: { id },
+      data: { internalName: `${type} (${maps.join(", ")})` },
+    });
+  }
+  const shared = [...countByType].filter(([, count]) => count > 1);
+  if (shared.length > 0) {
+    console.log(
+      `Tool types with more than one instance (other options on other maps): ${shared
+        .map(([type, count]) => `${type} ×${count}`)
+        .join(", ")}`
+    );
+  }
+}
+
 async function main() {
   // The known plugin types — Tool instances reference these via FK.
   await createToolTypes();
@@ -1705,6 +1704,8 @@ async function main() {
   for (const mapConfig of mapConfigs) {
     await readMapConfigAndPopulateMap(mapConfig);
   }
+  // Tell apart the instances of one tool type by the maps they are on.
+  await nameToolInstances();
   // Get all layers from layers.json and insert them into the layer tables.
   await readAndPopulateLayers();
   // Rewrite layerswitcher Tool.options layer ids to Prisma DisplayLayer ids
@@ -1716,8 +1717,6 @@ async function main() {
   // Assign sequential drawOrder (bottom = 1, alphabetic) on groups[].layers[];
   // each map's draw order (Ritordning) is taken from it.
   await assignLayerswitcherDrawOrderIndexes();
-  // Search/editing layers are global in layers.json — attach them to every map via LayerInstance.
-  await populateSearchAndEditingLayerInstances();
   // Finally the layer trees — the groups and their content, each map's tree
   // with its settings and draw order, and its background layers — read from
   // each map's layerswitcher config and kept apart from the tool from here on.
