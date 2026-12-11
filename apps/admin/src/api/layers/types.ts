@@ -243,6 +243,8 @@ export interface LayerUsage {
   usage: "BACKGROUND" | "FOREGROUND";
   map: { id: number; name: string } | null;
   group: { id: string; name: string; maps: { mapName: string }[] } | null;
+  /** For a search or editing layer: the tool on `map` that names it. */
+  tool?: { id: number; type: string; internalName: string | null };
 }
 
 export interface LayerUsageApiResponse {

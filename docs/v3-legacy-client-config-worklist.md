@@ -15,7 +15,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | #   | Item                                               | Status                                     |
 | --- | -------------------------------------------------- | ------------------------------------------ |
 | 1   | Layer ids in tool options                          | ☑ `68110bfdf`                              |
-| 1b  | Search tool without `layers`; no `selectedSources` | ☑ (this commit)                            |
+| 1b  | Search tool without `layers`; no `selectedSources` | ☑ Part 10                                  |
 | 1c  | Map links (`l=`/`gl=`) hold old layer ids          | ☐ must                                     |
 | 1d  | Browser-saved state (bookmarks …) holds old ids    | ☐ must; decide: accept or alias            |
 | 1e  | Fir/Kir options not checked                        | ☐ must                                     |
@@ -38,7 +38,7 @@ Status: ☐ open · ◐ in progress · ☑ done · ✗ won't fix (with reason)
 | A2  | Layer `description` is never shown                 | ☑ Part 9: removed                          |
 | A3  | Service type looks editable                        | ☑ Part 9                                   |
 
-Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → 6 follow-ups → 1c–1e → R3, minor.
+Order: ~~2~~ → ~~3~~ → ~~6 with 1b and 5~~ → ~~R1, R2~~ → ~~4~~ → ~~R5, R6~~ → ~~R4 with M4~~ → ~~M1–M3, A1–A3~~ → ~~1b admin~~ → ~~6 follow-ups~~ → 1c–1e → R3, minor.
 
 ## Bugs
 
@@ -250,16 +250,23 @@ search tool has no layers and layers.json has an unused WFS layer: map_2 gets
 no `wfslayers`, as in v2, and gets its own search instance; print (only
 `target` differs) stays shared.
 
-Follow-ups (☐):
+Follow-ups:
 
-- The map-level search/editing LayerInstances are now unused:
-  `PUT /maps/:name/layers` (`map.service.ts`), the admin's
-  `updateMapLayers`/`useUpdateMapLayers`, and the usage counts in
-  `layer.service.ts` (`getUsageSummary`, `getUsageByLayerId`) and
-  `map.service.ts`, which now show a search/editing layer as unused on every
-  map. Usage should come from the tools that name the layer; then remove the
-  map-level ones.
-- ☑ The admin's search form needs its layer picker (1b).
+- ☑ (this commit) The map-level search/editing LayerInstances were unused,
+  and the usage counts read them, so every search/editing layer showed as
+  unused on every map. Now:
+  - Usage comes from the tools (`utils/tool-layer-usage.ts`: the tools
+    active on a map, with the map's own options on top): the layer list's
+    map count, a layer's "Used in maps" (map and tool) and the map list's
+    layer count.
+  - Removed: `PUT /maps/:name/layers`, its schema and OpenAPI entry, the
+    admin's `updateMapLayers`/`setMapLayers`/`useUpdateMapLayers`, and the
+    rows themselves (migration
+    `20261211140000_drop_map_search_editing_layer_instances`).
+  - The admin refreshes the usage when a tool, or a map's tools, are saved.
+  - Left: `LayerInstance.searchLayerId` (search groups use it) and
+    `editingLayerId` (now unused, could be dropped).
+- ☑ The admin's search form needs its layer picker (1b, Part 10).
 
 ## Found with the real App_Data (70 maps, 2 700 layers)
 

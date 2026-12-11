@@ -4,7 +4,6 @@ import type {
   ProjectionsApiResponse,
   MapLayer,
   MapLayersApiResponse,
-  MapLayerPlacement,
   MapMutation,
   ToolOnMap,
 } from "./types";
@@ -174,33 +173,6 @@ export const updateMapTools = async (
     }
   }
 };
-
-/**
- * Replaces the search and editing layers a map uses
- * (`PUT /maps/:mapName/layers`). Its display layers are its layer tree and
- * background, saved with the tree. Alias: `setMapLayers`.
- */
-export const updateMapLayers = async (
-  mapName: string,
-  layers: MapLayerPlacement[],
-): Promise<void> => {
-  const internalApiClient = getApiClient();
-  try {
-    await internalApiClient.put(`/maps/${mapName}/layers`, { layers });
-  } catch (error) {
-    const axiosError = error as InternalApiError;
-    if (axiosError.response) {
-      throw new Error(
-        `Failed to update map layers. ErrorId: ${axiosError.response.data.errorId}.`,
-      );
-    } else {
-      throw new Error(`Failed to update map layers.`);
-    }
-  }
-};
-
-/** @alias updateMapLayers */
-export const setMapLayers = updateMapLayers;
 
 /**
  * Creates a map via backend `POST /maps`.

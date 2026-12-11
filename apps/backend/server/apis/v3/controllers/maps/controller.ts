@@ -49,14 +49,6 @@ class MapsController {
     res.status(HttpStatusCodes.NO_CONTENT).send();
   }
 
-  async updateMapLayers(req: Request, res: Response) {
-    const { layers } = req.body as {
-      layers: Parameters<typeof MapService.updateMapLayers>[1];
-    };
-    await MapService.updateMapLayers(req.params.mapName, layers ?? []);
-    res.status(HttpStatusCodes.NO_CONTENT).send();
-  }
-
   // The map's own tree, apart from the layerswitcher tool.
   async getMapLayerTree(req: Request, res: Response) {
     const tree = await LayerTreeService.getMapTree(req.params.mapName);

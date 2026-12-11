@@ -395,10 +395,11 @@ model EditingLayer {
   @@index([serviceId])
 }
 
-/// A layer placed directly on a map: a background layer (BACKGROUND), or a
-/// search or editing layer the map uses; or a search layer in a search group
-/// (groupId). Display layers in a map's foreground come from its layer tree
-/// (MapTreeItem, GroupItem and the map's exceptions), not from here.
+/// A layer placed directly on a map: a background layer (BACKGROUND); or a
+/// search layer in a search group (groupId). Display layers in a map's
+/// foreground come from its layer tree (MapTreeItem, GroupItem and the map's
+/// exceptions), and its search and editing layers from its tools, not from
+/// here.
 model LayerInstance {
   id                String                @id @default(cuid())
   displayLayerId    String?
@@ -411,7 +412,7 @@ model LayerInstance {
   editingLayer      EditingLayer?         @relation(fields: [editingLayerId], references: [id])
   map               Map?                  @relation(fields: [mapId], references: [id])
   group             Group?                @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  /// BACKGROUND for a map's background layers; search and editing layers have none.
+  /// BACKGROUND for a map's background layers; search layers in groups have none.
   usage             UseType?
   infoClickActive   Boolean               @default(true)
   visibleAtStart    Boolean               @default(false)

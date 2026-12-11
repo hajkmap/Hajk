@@ -16,6 +16,7 @@ import {
 } from "../utils/remote-service-capabilities.ts";
 import { activeLayerInstanceWhere } from "../utils/layer-instance.ts";
 import LayerTreeService from "./layer-tree.service.ts";
+import { getToolLayerUses } from "../utils/tool-layer-usage.ts";
 
 const logger = log4js.getLogger("service.v3.layer");
 
@@ -909,24 +910,26 @@ class LayerService {
 
   /**
    * For each layer, the maps that use it: in their tree, as a background
-   * layer, or as a search or editing layer.
+   * layer, or through a tool that names it (search and editing layers).
    */
   async getUsageSummary(): Promise<
     Record<string, { mapCount: number; mapNames: string[] }>
   > {
-    const [contents, instances] = await Promise.all([
+    const [contents, instances, toolUses] = await Promise.all([
       LayerTreeService.getMapContents(),
       prisma.layerInstance.findMany({
         where: {
-          AND: [activeLayerInstanceWhere, { map: { deletedAt: null } }],
+          AND: [
+            activeLayerInstanceWhere,
+            { displayLayerId: { not: null }, map: { deletedAt: null } },
+          ],
         },
         select: {
           displayLayerId: true,
-          searchLayerId: true,
-          editingLayerId: true,
           map: { select: { name: true } },
         },
       }),
+      getToolLayerUses(),
     ]);
 
     const mapNamesByLayerId = new Map<string, Set<string>>();
@@ -939,12 +942,11 @@ class LayerService {
       for (const layerId of content.layers.keys()) add(layerId, mapName);
     }
     for (const instance of instances) {
-      const layerId =
-        instance.displayLayerId ??
-        instance.searchLayerId ??
-        instance.editingLayerId;
-      if (layerId && instance.map?.name) add(layerId, instance.map.name);
+      if (instance.displayLayerId && instance.map?.name) {
+        add(instance.displayLayerId, instance.map.name);
+      }
     }
+    for (const use of toolUses) add(use.layerId, use.map.name);
 
     const summary: Record<string, { mapCount: number; mapNames: string[] }> =
       {};
@@ -960,20 +962,32 @@ class LayerService {
   }
 
   /**
-   * Where a layer is used: for each group that holds it, the maps whose tree
-   * shows it there; and each map it is placed on directly (in its tree's top
-   * level, as a background layer, or as a search or editing layer).
+   * Where a layer is used. A display layer: for each group that holds it,
+   * the maps whose tree shows it there; and each map it is placed on directly
+   * (in its tree's top level, or as a background layer). A search or editing
+   * layer: each tool that names it, on each map that has the tool.
    */
   async getUsageByLayerId(id: string) {
     const kind = await resolveLayerKind(id);
-    const instanceWhere: Prisma.LayerInstanceWhereInput =
-      kind === "search"
-        ? { searchLayerId: id, searchLayer: { deletedAt: null } }
-        : kind === "editing"
-          ? { editingLayerId: id, editingLayer: { deletedAt: null } }
-          : { displayLayerId: id, displayLayer: { deletedAt: null } };
+    if (kind === "search" || kind === "editing") {
+      const uses = await getToolLayerUses();
+      return uses
+        .filter((use) => use.layerId === id)
+        .map((use) => ({
+          id: `${use.tool.id}:${use.map.name}`,
+          usage: UseType.FOREGROUND,
+          map: use.map,
+          group: null,
+          tool: use.tool,
+        }));
+    }
+
     const instances = await prisma.layerInstance.findMany({
-      where: { ...instanceWhere, map: { deletedAt: null } },
+      where: {
+        displayLayerId: id,
+        displayLayer: { deletedAt: null },
+        map: { deletedAt: null },
+      },
       select: {
         id: true,
         usage: true,
@@ -990,9 +1004,6 @@ class LayerService {
         maps: { mapName: string }[];
       } | null,
     }));
-    if (kind === "search" || kind === "editing") {
-      return usage;
-    }
 
     const [contents, owners] = await Promise.all([
       LayerTreeService.getMapContents(),

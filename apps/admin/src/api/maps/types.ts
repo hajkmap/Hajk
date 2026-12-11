@@ -46,12 +46,6 @@ export interface MapLayer extends Layer {
   usage?: "BACKGROUND" | "FOREGROUND";
 }
 
-/** Payload entry for PUT /maps/:name/layers: a search or editing layer. */
-export interface MapLayerPlacement {
-  layerId: string;
-  zIndex?: number;
-}
-
 export interface Projection {
   id: string;
   code: string;

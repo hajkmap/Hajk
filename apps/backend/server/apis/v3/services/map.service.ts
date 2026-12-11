@@ -5,16 +5,15 @@ import prisma from "../../../common/prisma.ts";
 import { HajkError } from "../../../common/classes.ts";
 import HttpStatusCodes from "../../../common/http-status-codes.ts";
 import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
-import { assertExactlyOneLayerParent } from "../utils/assert-exactly-one-layer-parent.ts";
 import {
   activeLayerInstanceWhere,
   activeLayerInstancesForMapWhere,
   activeLayerInstancesForMapsWhere,
   layerInstanceIncludeAll,
-  resolveLayerPlacementById,
 } from "../utils/layer-instance.ts";
 import { toolsOnMapsOptions } from "../utils/tool-placement.ts";
 import LayerTreeService, { type MapContent } from "./layer-tree.service.ts";
+import { getToolLayerUses } from "../utils/tool-layer-usage.ts";
 
 const logger = log4js.getLogger("service.v3.map");
 
@@ -32,12 +31,6 @@ interface MapWriteInput {
   visibleForGroups?: string[];
   projection?: { code?: string };
   projections?: { code?: string }[];
-}
-
-/** A search or editing layer the map uses, in the order sent. */
-interface MapLayerInput {
-  layerId: string;
-  zIndex?: number;
 }
 
 async function resolveProjectionConnect(code?: string) {
@@ -156,7 +149,8 @@ class MapService {
 
   /**
    * Counts the layers each map uses: those its tree shows (`contents`), its
-   * background layers, and the search and editing layers it uses — each once.
+   * background layers, and the search and editing layers its tools name —
+   * each once.
    */
   private async countLayersByMapNames(
     mapNames: string[],
@@ -166,15 +160,21 @@ class MapService {
       return new Map<string, number>();
     }
 
-    const instances = await prisma.layerInstance.findMany({
-      where: activeLayerInstancesForMapsWhere(mapNames),
-      select: {
-        displayLayerId: true,
-        searchLayerId: true,
-        editingLayerId: true,
-        map: { select: { name: true } },
-      },
-    });
+    const [instances, toolUses] = await Promise.all([
+      prisma.layerInstance.findMany({
+        where: {
+          AND: [
+            activeLayerInstancesForMapsWhere(mapNames),
+            { displayLayerId: { not: null } },
+          ],
+        },
+        select: {
+          displayLayerId: true,
+          map: { select: { name: true } },
+        },
+      }),
+      getToolLayerUses(mapNames),
+    ]);
 
     const layerIdsByMap = new Map(
       mapNames.map(
@@ -183,12 +183,11 @@ class MapService {
       )
     );
     for (const instance of instances) {
-      const layerId =
-        instance.displayLayerId ??
-        instance.searchLayerId ??
-        instance.editingLayerId;
-      if (!layerId || !instance.map?.name) continue;
-      layerIdsByMap.get(instance.map.name)?.add(layerId);
+      if (!instance.displayLayerId || !instance.map?.name) continue;
+      layerIdsByMap.get(instance.map.name)?.add(instance.displayLayerId);
+    }
+    for (const use of toolUses) {
+      layerIdsByMap.get(use.map.name)?.add(use.layerId);
     }
 
     return new Map(
@@ -237,8 +236,8 @@ class MapService {
   }
 
   /**
-   * The layers placed directly on the map: its background layers and the
-   * search and editing layers it uses.
+   * The layers placed directly on the map: its background layers. Its search
+   * and editing layers are those its tools name (utils/tool-layer-usage.ts).
    */
   async getLayersForMap(mapName: string) {
     const instances = await prisma.layerInstance.findMany({
@@ -346,94 +345,6 @@ class MapService {
       );
     }
     return map;
-  }
-
-  /**
-   * Replaces the search and editing layers the map uses, in the order sent.
-   * Layers it keeps keep their instance (and id). Its display layers are its
-   * tree and its background, saved with the tree (PUT /maps/:mapName/layer-tree).
-   */
-  async updateMapLayers(mapName: string, layers: MapLayerInput[]) {
-    const map = await this.requireMapByName(mapName);
-    const wanted: {
-      layerId: string;
-      kind: "search" | "editing";
-      zIndex: number;
-    }[] = [];
-    for (const [index, layer] of layers.entries()) {
-      const resolved = await resolveLayerPlacementById(layer.layerId);
-      if (!resolved.ok) {
-        throw new HajkError(
-          HttpStatusCodes.BAD_REQUEST,
-          resolved.reason === "deleted"
-            ? `Layer "${layer.layerId}" is deleted and cannot be placed on a map`
-            : `Unknown layer id: ${layer.layerId}`,
-          resolved.reason === "deleted"
-            ? HajkStatusCodes.INVALID_REQUEST_BODY
-            : HajkStatusCodes.UNKNOWN_LAYER_ID
-        );
-      }
-      if (resolved.kind === "display") {
-        throw new HajkError(
-          HttpStatusCodes.BAD_REQUEST,
-          `Layer "${layer.layerId}" is a display layer: a map's display layers are in its layer tree and background`,
-          HajkStatusCodes.INVALID_REQUEST_BODY
-        );
-      }
-      wanted.push({
-        layerId: layer.layerId,
-        kind: resolved.kind,
-        zIndex: layer.zIndex ?? index,
-      });
-    }
-
-    await prisma.$transaction(async (tx) => {
-      const existing = await tx.layerInstance.findMany({
-        where: { mapId: map.id, displayLayerId: null },
-        select: { id: true, searchLayerId: true, editingLayerId: true },
-      });
-      const instanceOf = new Map<string, string>();
-      for (const instance of existing) {
-        const layerId = instance.searchLayerId ?? instance.editingLayerId;
-        if (layerId && !instanceOf.has(layerId)) {
-          instanceOf.set(layerId, instance.id);
-        }
-      }
-      const kept = new Set<string>();
-      const created: Prisma.LayerInstanceCreateManyInput[] = [];
-      for (const layer of wanted) {
-        const id = instanceOf.get(layer.layerId);
-        if (id && !kept.has(id)) {
-          kept.add(id);
-          await tx.layerInstance.update({
-            where: { id },
-            data: { zIndex: layer.zIndex },
-          });
-          continue;
-        }
-        const row = {
-          mapId: map.id,
-          searchLayerId: layer.kind === "search" ? layer.layerId : undefined,
-          editingLayerId: layer.kind === "editing" ? layer.layerId : undefined,
-          infoClickActive: false,
-          zIndex: layer.zIndex,
-        };
-        assertExactlyOneLayerParent(row);
-        created.push(row);
-      }
-      await tx.layerInstance.deleteMany({
-        where: {
-          id: {
-            in: existing
-              .map((instance) => instance.id)
-              .filter((id) => !kept.has(id)),
-          },
-        },
-      });
-      if (created.length > 0) {
-        await tx.layerInstance.createMany({ data: created });
-      }
-    });
   }
 
   async createMap(data: MapWriteInput, userId?: string) {
@@ -783,7 +694,7 @@ class MapService {
         }
 
         if (includeLayers) {
-          // Its background layers, and the search and editing layers it uses.
+          // Its background layers.
           for (const layer of source.layers) {
             await tx.layerInstance.create({
               data: {

@@ -12,7 +12,6 @@ import {
   getProjectionsByMapName,
   getToolsByMapName,
   updateMapTools,
-  updateMapLayers,
   createMap,
   deleteMap,
   getDeletedMaps,
@@ -24,7 +23,6 @@ import type {
   Map as MapRecord,
   ProjectionsApiResponse,
   MapLayer,
-  MapLayerPlacement,
   MapMutation,
   ToolOnMap,
 } from "./types";
@@ -144,28 +142,11 @@ export const useUpdateMapTools = () => {
     onSettled: async (_data, _error, { mapName }) => {
       await queryClient.refetchQueries({ queryKey: ["toolsByMap", mapName] });
       void queryClient.invalidateQueries({ queryKey: ["tools"] });
-    },
-  });
-};
-
-// React mutation to update the search and editing layers a map uses
-export const useUpdateMapLayers = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      mapName,
-      layers,
-    }: {
-      mapName: string;
-      layers: MapLayerPlacement[];
-    }) => updateMapLayers(mapName, layers),
-    onSuccess: (_, { mapName }) => {
-      void queryClient.invalidateQueries({
-        queryKey: ["layersByMap", mapName],
-      });
-      void queryClient.invalidateQueries({ queryKey: ["maps"] });
+      // Tools name the maps' search and editing layers: usage and the map
+      // list's layer counts change.
       void queryClient.invalidateQueries({ queryKey: ["layerUsage"] });
       void queryClient.invalidateQueries({ queryKey: ["layersUsageSummary"] });
+      void queryClient.invalidateQueries({ queryKey: ["maps"], exact: true });
     },
   });
 };

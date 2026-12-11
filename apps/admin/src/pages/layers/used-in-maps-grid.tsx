@@ -11,6 +11,9 @@ function UsedInMapsGrid({ layerId }: { layerId: string }) {
   const { data: usage = [], isLoading } = useLayerUsage(layerId);
   const { data: maps } = useMaps();
 
+  // A search or editing layer is used by the tools that name it.
+  const byTools = usage.some((entry) => entry.tool);
+
   const rows = useMemo(() => {
     const mapIdByName = new Map(
       (maps ?? []).map((map) => [map.name, map.id] as const),
@@ -18,6 +21,20 @@ function UsedInMapsGrid({ layerId }: { layerId: string }) {
     const result: UsedInMapsRow[] = [];
 
     for (const entry of usage) {
+      if (entry.tool && entry.map) {
+        const type = t(`tools.typeNames.${entry.tool.type}`, {
+          defaultValue: entry.tool.type,
+        });
+        result.push({
+          id: entry.id,
+          map: entry.map.name,
+          mapId: entry.map.id,
+          tool: entry.tool.internalName
+            ? `${type} (${entry.tool.internalName})`
+            : type,
+        });
+        continue;
+      }
       const groupName = entry.group?.name ?? "—";
       const usageLabel = t(`common.usage.${entry.usage}`);
 
@@ -65,9 +82,10 @@ function UsedInMapsGrid({ layerId }: { layerId: string }) {
       rows={rows}
       isLoading={isLoading}
       emptyMessage={t("layers.usedInMapsNone")}
-      showGroupColumn
-      showUsageColumn
-      mapTab="menu"
+      showGroupColumn={!byTools}
+      showToolColumn={byTools}
+      showUsageColumn={!byTools}
+      mapTab={byTools ? "tools" : "menu"}
     />
   );
 }

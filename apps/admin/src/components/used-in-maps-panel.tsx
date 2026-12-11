@@ -13,6 +13,7 @@ export interface UsedInMapsRow {
   map: string;
   mapId?: string | number;
   group?: string;
+  tool?: string;
   usage?: string;
 }
 
@@ -21,6 +22,8 @@ interface UsedInMapsPanelProps {
   isLoading?: boolean;
   emptyMessage: string;
   showGroupColumn?: boolean;
+  /** The tool that uses the layer on the map (search and editing layers). */
+  showToolColumn?: boolean;
   showUsageColumn?: boolean;
   /** Map settings tab to open when clicking a map name. Defaults to tools. */
   mapTab?: "settings" | "menu" | "tools";
@@ -31,6 +34,7 @@ export default function UsedInMapsPanel({
   isLoading = false,
   emptyMessage,
   showGroupColumn = false,
+  showToolColumn = false,
   showUsageColumn = false,
   mapTab = "tools",
 }: UsedInMapsPanelProps) {
@@ -46,7 +50,7 @@ export default function UsedInMapsPanel({
     if (!term) return rows;
 
     return rows.filter((row) => {
-      const values = [row.map, row.group, row.usage].filter(Boolean);
+      const values = [row.map, row.group, row.tool, row.usage].filter(Boolean);
       return values.some((value) => value!.toLowerCase().includes(term));
     });
   }, [rows, searchTerm]);
@@ -88,6 +92,15 @@ export default function UsedInMapsPanel({
       });
     }
 
+    if (showToolColumn) {
+      cols.push({
+        field: "tool",
+        headerName: t("common.tool"),
+        flex: 1,
+        minWidth: 140,
+      });
+    }
+
     if (showUsageColumn) {
       cols.push({
         field: "usage",
@@ -98,7 +111,7 @@ export default function UsedInMapsPanel({
     }
 
     return cols;
-  }, [mapTab, navigate, showGroupColumn, showUsageColumn, t]);
+  }, [mapTab, navigate, showGroupColumn, showToolColumn, showUsageColumn, t]);
 
   const showSearch = isLoading || rows.length > 0;
 

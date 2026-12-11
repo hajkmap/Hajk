@@ -65,6 +65,11 @@ export const useUpdateTool = () => {
       markSavedHere(`tool:${id}`, tool.lastSavedDate);
       void queryClient.invalidateQueries({ queryKey: ["tools"] });
       void queryClient.invalidateQueries({ queryKey: ["toolsByMap"] });
+      // Tools name the maps' search and editing layers: usage and the map
+      // list's layer counts change.
+      void queryClient.invalidateQueries({ queryKey: ["layerUsage"] });
+      void queryClient.invalidateQueries({ queryKey: ["layersUsageSummary"] });
+      void queryClient.invalidateQueries({ queryKey: ["maps"], exact: true });
     },
   });
 };
@@ -78,6 +83,11 @@ export const useDeleteTool = () => {
       void queryClient.invalidateQueries({ queryKey: ["tools"] });
       // The tool may be placed on maps — refresh all per-map tool queries.
       void queryClient.invalidateQueries({ queryKey: ["toolsByMap"] });
+      // Tools name the maps' search and editing layers: usage and the map
+      // list's layer counts change.
+      void queryClient.invalidateQueries({ queryKey: ["layerUsage"] });
+      void queryClient.invalidateQueries({ queryKey: ["layersUsageSummary"] });
+      void queryClient.invalidateQueries({ queryKey: ["maps"], exact: true });
     },
   });
 };

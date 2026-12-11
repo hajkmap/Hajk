@@ -53,21 +53,6 @@ export const MapUpdateSchema = z.object({
   tools: z.array(ToolUpdateSchema).optional(),
 });
 
-/**
- * The search and editing layers a map uses, in order. Its display layers are
- * its layer tree and background (PUT /maps/:mapName/layer-tree).
- */
-export const MapLayersUpdateSchema = z.object({
-  layers: z
-    .array(
-      z.object({
-        layerId: z.string().min(1, "Layer id is required"),
-        zIndex: z.number().int().min(0).optional(),
-      })
-    )
-    .default([]),
-});
-
 export const ProjectionUpdateSchema = z.object({
   code: z.string().min(1, "Projection code is required").optional(),
   definition: z.string().min(1, "Projection definition is required").optional(),
@@ -81,4 +66,3 @@ export type MapCreateInput = z.infer<typeof MapCreateSchema>;
 export type ProjectionCreateInput = z.infer<typeof ProjectionCreateSchema>;
 export type MapUpdateInput = z.infer<typeof MapUpdateSchema>;
 export type ProjectionUpdateInput = z.infer<typeof ProjectionUpdateSchema>;
-export type MapLayersUpdateInput = z.infer<typeof MapLayersUpdateSchema>;

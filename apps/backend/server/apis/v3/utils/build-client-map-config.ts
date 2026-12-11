@@ -2,6 +2,7 @@ import { UseType, type Prisma } from "@prisma/client";
 
 import prisma from "../../../common/prisma.ts";
 import { DEFAULT_MAP_OPTIONS } from "../../../common/defaults.ts";
+import { mergeJsonObjects } from "./tool-layer-refs.ts";
 import { HajkError } from "../../../common/classes.ts";
 import HttpStatusCodes from "../../../common/http-status-codes.ts";
 import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
@@ -213,21 +214,6 @@ function translateMapOptionsToClient(
     ),
     introductionSteps: toJsonArray(options.introductionSteps),
   };
-}
-
-function mergeJsonObjects(
-  base: Prisma.JsonValue,
-  override: Prisma.JsonValue
-): Prisma.JsonObject {
-  const baseObj =
-    base && typeof base === "object" && !Array.isArray(base)
-      ? (base as Prisma.JsonObject)
-      : {};
-  const overrideObj =
-    override && typeof override === "object" && !Array.isArray(override)
-      ? (override as Prisma.JsonObject)
-      : {};
-  return { ...baseObj, ...overrideObj };
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 /**
  * Tool options that name search or editing layers, and which kind each names.
  * A tool instance holds its own set of these layers; a map has the layers its
@@ -48,4 +50,23 @@ export function layerIdsNamedByTools(
   }
 
   return { search: [...ids.search], editing: [...ids.editing] };
+}
+
+/**
+ * A tool's options on a map: the tool instance's options with the map's own
+ * (ToolsOnMaps.options) on top.
+ */
+export function mergeJsonObjects(
+  base: Prisma.JsonValue,
+  override: Prisma.JsonValue
+): Prisma.JsonObject {
+  const baseObj =
+    base && typeof base === "object" && !Array.isArray(base)
+      ? (base as Prisma.JsonObject)
+      : {};
+  const overrideObj =
+    override && typeof override === "object" && !Array.isArray(override)
+      ? (override as Prisma.JsonObject)
+      : {};
+  return { ...baseObj, ...overrideObj };
 }

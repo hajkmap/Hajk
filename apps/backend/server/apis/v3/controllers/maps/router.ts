@@ -6,7 +6,6 @@ import {
   MapCreateSchema,
   MapDuplicateSchema,
   MapUpdateSchema,
-  MapLayersUpdateSchema,
 } from "../../schemas/map.schemas.ts";
 
 export default express
@@ -33,9 +32,4 @@ export default express
   .get("/:mapName/projections", MapsController.getProjectionsForMap)
   .get("/:mapName/tools", MapsController.getToolsForMap)
   .put("/:mapName/tools", MapsController.updateMapTools)
-  .put(
-    "/:mapName/layers",
-    validatePayload(MapLayersUpdateSchema),
-    MapsController.updateMapLayers
-  )
   .use("/:mapName/themes", themesRouter);
