@@ -402,37 +402,22 @@ export default function MapSettingsForm({
           >
             <FormPanel title={t("common.general")}>
               <FormFieldGrid columns={2} sx={{ alignItems: "center" }}>
-                <SettingsSearchField
-                  labelKeys={["map.name"]}
-                  fields={["name"]}
+                <MapTextField
+                  name="name"
+                  labelKey="map.name"
                   synonyms={["name"]}
-                  searchTerm={settingsSearchTerm}
-                  allValues={searchValues}
-                >
-                  <FormFieldRow>
-                    <TextField
-                      label={t("map.name")}
-                      fullWidth
-                      {...register("name")}
-                    />
-                  </FormFieldRow>
-                </SettingsSearchField>
-                <SettingsSearchField
-                  labelKeys={["map.title"]}
-                  fields={["options.title"]}
+                  register={register}
+                  settingsSearchTerm={settingsSearchTerm}
+                  searchValues={searchValues}
+                />
+                <MapTextField
+                  name="options.title"
+                  labelKey="map.title"
                   synonyms={["title", "titel"]}
-                  searchTerm={settingsSearchTerm}
-                  allValues={searchValues}
-                >
-                  <FormFieldRow>
-                    <TextFieldWithHelp
-                      labelKey="map.title"
-                      helpKey="map.titleHelp"
-                      fullWidth
-                      {...register("options.title")}
-                    />
-                  </FormFieldRow>
-                </SettingsSearchField>
+                  register={register}
+                  settingsSearchTerm={settingsSearchTerm}
+                  searchValues={searchValues}
+                />
                 <SettingsSearchField
                   labelKeys={["map.locked"]}
                   fields={["locked"]}

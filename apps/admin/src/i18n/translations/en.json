@@ -599,6 +599,7 @@
     "map.minZoomHelp": "Used as OpenLayers View 'minZoom' parameter, e.g., '0'",
     "map.mouseWheelZoom": "Whether mousewheel zoom is desired",
     "map.name": "Name",
+    "map.nameHelp": "The map's name in the address, e.g. ?m=map_1.",
     "map.onFocusOnly": "Interact only when the map has the focus",
     "map.onFocusOnlyHelp": "Affects interactions like MouseWheelZoom and DragPan. Useful when page scrolling is desired on maps without focus.",
     "map.origin": "Origin",

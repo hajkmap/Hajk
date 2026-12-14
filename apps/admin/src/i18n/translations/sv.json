@@ -598,6 +598,7 @@
     "map.minZoomHelp": "Används som OpenLayers View 'minZoom'-parameter, ex '0'",
     "map.mouseWheelZoom": "Aktivera MouseWheelZoom",
     "map.name": "Namn",
+    "map.nameHelp": "Kartans namn i adressen, t.ex. ?m=map_1.",
     "map.onFocusOnly": "Interagera endast när kartan har fokus",
     "map.onFocusOnlyHelp": "Påverkar interaktioner som MouseWheelZoom och DragPan. Användbart när sidrullning önskas på kartor som saknar fokus.",
     "map.origin": "Origin",
