@@ -2050,7 +2050,9 @@
           "untitledChapter": "Namnlöst kapitel",
           "deleteChapterMessage": "\"{{header}}\" och eventuella underkapitel tas bort permanent.",
           "invalidJson": "Ogiltig JSON — rätta syntax och försök igen.",
-          "moveError": "Det gick inte att flytta dokumentet."
+          "moveError": "Det gick inte att flytta dokumentet.",
+          "moved": "\"{{document}}\" har flyttats till {{folder}}. Flytten är sparad.",
+          "moveUndone": "\"{{document}}\" är tillbaka i {{folder}}."
         },
         "attachments": {
           "tabLabel": "Bilagor",

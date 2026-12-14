@@ -19,6 +19,7 @@ import {
 } from "@mui/icons-material";
 import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import {
   useFolders,
   useCreateFolder,
@@ -31,6 +32,12 @@ import { getDocuments } from "@/api/documents/requests";
 import { DocumentsTree } from "./documents-tree";
 import { DocumentPreview } from "./document-preview";
 import type { DocTreeNode } from "./types.ts";
+
+interface DocumentMove {
+  sourceFolder: string;
+  name: string;
+  targetFolder: string;
+}
 
 interface DocumentsTabPanelProps {
   toolId: number | undefined;
@@ -146,6 +153,58 @@ export function DocumentsTabPanel({
   const moveDocMutation = useMoveDocumentAcrossFolders(toolId ?? 0);
 
   // ─── Handlers ────────────────────────────────────────────────────────────────
+
+  function folderTitle(name: string) {
+    return treeData.find((folder) => folder.name === name)?.title ?? name;
+  }
+
+  function handleMoveDocument(move: DocumentMove) {
+    const documentTitle =
+      treeData
+        .find((folder) => folder.name === move.sourceFolder)
+        ?.children?.find((doc) => doc.name === move.name)?.title ?? move.name;
+    moveDocMutation.mutate(move, {
+      onSuccess: () =>
+        toast.success(({ closeToast }) => (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <span>
+              {t("tools.documenthandler.documents.moved", {
+                document: documentTitle,
+                folder: folderTitle(move.targetFolder),
+              })}
+            </span>
+            <Button
+              size="small"
+              onClick={() => {
+                closeToast();
+                undoMove(move, documentTitle);
+              }}
+            >
+              {t("common.undo")}
+            </Button>
+          </Box>
+        )),
+    });
+  }
+
+  function undoMove(move: DocumentMove, documentTitle: string) {
+    moveDocMutation.mutate(
+      {
+        sourceFolder: move.targetFolder,
+        name: move.name,
+        targetFolder: move.sourceFolder,
+      },
+      {
+        onSuccess: () =>
+          toast.success(
+            t("tools.documenthandler.documents.moveUndone", {
+              document: documentTitle,
+              folder: folderTitle(move.sourceFolder),
+            }),
+          ),
+      },
+    );
+  }
 
   function handleCreateFolder() {
     if (!newFolderTitle.trim() || toolId === undefined) return;
@@ -287,9 +346,7 @@ export function DocumentsTabPanel({
               onOpenDocument={onOpenDocument}
               onDeleteFolder={handleDeleteFolder}
               onDeleteDocument={handleDeleteDocument}
-              onMoveDocument={({ sourceFolder, name, targetFolder }) => {
-                moveDocMutation.mutate({ sourceFolder, name, targetFolder });
-              }}
+              onMoveDocument={handleMoveDocument}
             />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>

@@ -2049,7 +2049,9 @@
           "untitledChapter": "Untitled chapter",
           "deleteChapterMessage": "\"{{header}}\" and any sub-chapters will be permanently deleted.",
           "invalidJson": "Invalid JSON — fix the syntax and try again.",
-          "moveError": "Failed to move document."
+          "moveError": "Failed to move document.",
+          "moved": "\"{{document}}\" was moved to {{folder}}. The move is saved.",
+          "moveUndone": "\"{{document}}\" is back in {{folder}}."
         },
         "attachments": {
           "tabLabel": "Attachments",
