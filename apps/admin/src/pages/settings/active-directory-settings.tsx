@@ -9,14 +9,16 @@ import {
 
 /**
  * The backend keeps each user's AD groups once read from AD. Flushing makes
- * it read them again, e.g. after someone's membership changed. Shown also
- * while the lookup is off, disabled and saying how to turn it on.
+ * every backend instance read them again, e.g. after someone's membership
+ * changed, and the panel says when that was last done. Shown also while the
+ * lookup is off, disabled and saying how to turn it on.
  */
 export default function ActiveDirectorySettings() {
   const { t } = useTranslation();
   const { data: status } = useActiveDirectoryStatus();
   const { mutate: flush, isPending } = useFlushActiveDirectoryCache();
   const lookupOff = status?.lookupActive === false;
+  const lastFlush = status?.lastFlush;
 
   const handleFlush = () =>
     flush(undefined, {
@@ -42,6 +44,18 @@ export default function ActiveDirectorySettings() {
       >
         {t("settings.activeDirectory.flush")}
       </Button>
+      {lastFlush ? (
+        <Typography variant="body2" color="text.secondary">
+          {lastFlush.by
+            ? t("settings.activeDirectory.lastFlushBy", {
+                name: lastFlush.by,
+                date: new Date(lastFlush.at).toLocaleString(),
+              })
+            : t("settings.activeDirectory.lastFlush", {
+                date: new Date(lastFlush.at).toLocaleString(),
+              })}
+        </Typography>
+      ) : null}
     </Stack>
   );
 }

@@ -583,6 +583,38 @@ model Feedback {
   @@index([createdAt])
 }
 
+/// A cache that every backend instance keeps in its own memory, such as the
+/// users and groups read from AD. Emptying it raises the version, and each
+/// instance empties its copy when it sees a version it hasn't seen.
+model CacheFlush {
+  name      String   @id
+  version   Int
+  flushedAt DateTime @db.Timestamptz(3)
+  /// A name, as the user is known by AD; null without one.
+  flushedBy String?
+}
+
+/// An admin tab on a map's or a group's page, so that others are warned when
+/// it is editing the page's layer tree. A tab reports at once when that
+/// changes and otherwise as a heartbeat; one not heard from within the TTL
+/// (presence.service.ts) is gone. Only a warning: the last save wins.
+model PresenceTab {
+  clientId     String    @id
+  /// "map" or "group"
+  type         String
+  /// The map's name or the group's id.
+  resourceId   String
+  userName     String?
+  /// When the tab began to have unsaved changes in the tree; null if none.
+  editingSince DateTime? @db.Timestamptz(3)
+  /// The tab's draft of the tree, passed on as it came for the others to show.
+  shadow       Json?
+  seenAt       DateTime  @db.Timestamptz(3)
+
+  @@index([type, resourceId])
+  @@index([seenAt])
+}
+
 enum ServiceType {
   ARCGIS
   VECTOR

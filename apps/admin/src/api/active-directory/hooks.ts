@@ -1,6 +1,7 @@
 import {
   useMutation,
   useQuery,
+  useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import {
@@ -17,5 +18,14 @@ export const useActiveDirectoryStatus =
       queryFn: getActiveDirectoryStatus,
     });
 
-export const useFlushActiveDirectoryCache = () =>
-  useMutation({ mutationFn: flushActiveDirectoryCache });
+export const useFlushActiveDirectoryCache = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: flushActiveDirectoryCache,
+    onSuccess: ({ lastFlush }) =>
+      queryClient.setQueryData<ActiveDirectoryStatus>(
+        ["activeDirectoryStatus"],
+        (status) => status && { ...status, lastFlush },
+      ),
+  });
+};

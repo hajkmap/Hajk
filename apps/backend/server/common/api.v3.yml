@@ -21,7 +21,7 @@ paths:
       description: While it does (AD_LOOKUP_ACTIVE=true in .env), the AD groups in the visibleForGroups of maps, groups, layers and tools decide who gets them in the client.
       responses:
         200:
-          description: The AD lookup's state
+          description: The AD lookup's state, and when what the backend keeps from AD was last flushed
           content:
             application/json:
               schema:
@@ -29,14 +29,17 @@ paths:
                 properties:
                   lookupActive:
                     type: boolean
+                  lastFlush:
+                    $ref: "#/components/schemas/AdCacheFlush"
                 required:
                   - lookupActive
+                  - lastFlush
   /active-directory/flush:
     post:
       tags:
         - Admin only
       summary: Forget the users and groups kept from AD
-      description: The backend keeps each user's AD groups once read. This makes it read them from AD again, e.g. after a membership changed.
+      description: The backend keeps each user's AD groups once read, for at most AD_CACHE_TTL_MINUTES (60 unless set; 0 keeps them until a flush). This makes it read them from AD again, e.g. after a membership changed. The instance that gets the request forgets them at once, every other instance within half a minute.
       responses:
         200:
           description: Whether anything was flushed; false while the backend doesn't look users up in AD
@@ -47,8 +50,11 @@ paths:
                 properties:
                   flushed:
                     type: boolean
+                  lastFlush:
+                    $ref: "#/components/schemas/AdCacheFlush"
                 required:
                   - flushed
+                  - lastFlush
         403:
           description: The user is in none of the admin groups
   /healthz:
@@ -1684,6 +1690,21 @@ components:
       schema:
         type: string
   schemas:
+    AdCacheFlush:
+      type: object
+      nullable: true
+      description: The latest flush of the users and groups kept from AD, on any backend instance; null if there has been none or nothing is kept
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          nullable: true
+          description: The name of the user who flushed, as AD knows them
+      required:
+        - at
+        - by
     WfstLayer:
       type: object
       description: An editing layer as the client config's wfstlayers have it. With the fields query parameter only the fields asked for are present.

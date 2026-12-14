@@ -3,6 +3,16 @@ import ActiveDirectoryError from "../utils/active-directory-error.ts";
 import log4js from "log4js";
 import fs from "fs";
 import AdBaseService from "./base/adbase.service.ts";
+import { SharedCache } from "./cache-flush.service.ts";
+
+/** AD_CACHE_TTL_MINUTES: how old the users and groups kept from AD may get; 0 keeps them until a flush. */
+function cacheMaxAgeMs(): number {
+  const raw = process.env.AD_CACHE_TTL_MINUTES?.trim();
+  const minutes = raw ? Number(raw) : 60;
+  return Number.isFinite(minutes) && minutes >= 0
+    ? minutes * 60_000
+    : 3_600_000;
+}
 
 interface ADConfig {
   logging: log4js.Logger;
@@ -46,6 +56,8 @@ interface tlsOptions {
  */
 class AdLdapService extends AdBaseService {
   #config: ADConfig | null = null; // Will hold AD connection parameters
+  // The stores below, emptied on every backend instance by a flush.
+  #cache: SharedCache | null = null;
   tlsOptions: tlsOptions | null = null;
   internalADLogger: log4js.Logger;
 
@@ -194,6 +206,11 @@ class AdLdapService extends AdBaseService {
     this._users = new Map();
     this._groups = new Set();
     this._groupsPerUser = new Map();
+    this.#cache = new SharedCache(
+      "activeDirectory",
+      () => this.#emptyStores(),
+      cacheMaxAgeMs()
+    );
 
     this._trustedHeader = process.env.AD_TRUSTED_HEADER || "X-Control-Header";
   }
@@ -389,21 +406,32 @@ ABORTING STARTUP.
    * we don't have the latest updates (and won't even care about asking the AD for them, as the user
    * is already cached!).
    *
-   * This method simply resets this cache which will make all requests to be fetched from AD again.
+   * This method resets this cache, here at once and on the other backend
+   * instances within half a minute (see SharedCache), which will make all
+   * requests to be fetched from AD again. The cache is also reset when it is
+   * AD_CACHE_TTL_MINUTES old.
    *
    * @memberof ActiveDirectoryService
    */
-  async flushStores() {
+  async flushStores(flushedBy: string | null = null) {
     try {
       this.logger.debug("Flushing local cache stores…");
-      this._users.clear();
-      this._groups.clear();
-      this._groupsPerUser.clear();
+      await this.#cache?.flush(flushedBy);
       return "All local caches successfully flushed.";
     } catch (error) {
       this.logger.error("[flushStores] %s", error.message);
       return { error };
     }
+  }
+
+  async lastFlush() {
+    return (await this.#cache?.lastFlush()) ?? null;
+  }
+
+  #emptyStores() {
+    this._users.clear();
+    this._groups.clear();
+    this._groupsPerUser.clear();
   }
 
   /**
@@ -473,6 +501,7 @@ ABORTING STARTUP.
         throw new Error("Empty string is not a valid sAMAccountName");
       }
 
+      await this.#cache?.sync();
       // Check if user entry already exists in store
       if (!this._users.has(sAMAccountName)) {
         this.logger.debug(
@@ -510,6 +539,7 @@ ABORTING STARTUP.
    * @memberof ActiveDirectoryService
    */
   async getGroupMembershipForUser(sAMAccountName) {
+    await this.#cache?.sync();
     // First, check if we the store already contains an entry for the given user.
     // Note that the store holds Promises, hence we must use await to grab the values,
     // or else we'd just get the Promise itself!
@@ -619,6 +649,7 @@ ABORTING STARTUP.
       }
 
       // This is a bit of an expensive operation so we utilize a caching mechanism here too
+      await this.#cache?.sync();
       if (this._groups.size === 0) {
         // Looks as cache is empty, go on and ask the AD
         const groups = await this._findGroups();

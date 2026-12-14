@@ -1,3 +1,6 @@
+import { Prisma } from "@prisma/client";
+
+import prisma from "../../../common/prisma.ts";
 import { HajkError } from "../../../common/classes.ts";
 import HttpStatusCodes from "../../../common/http-status-codes.ts";
 import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
@@ -7,8 +10,9 @@ import HajkStatusCodes from "../../../common/hajk-status-codes.ts";
  * others can be warned before they start. The tabs report it themselves, at
  * once when it changes and otherwise as a heartbeat. A tab not heard from
  * within the TTL is gone; it is longer than a minute since a hidden tab's
- * timers may only run once a minute. Kept in memory, so it assumes a single
- * backend instance. Only a warning: the last save wins.
+ * timers may only run once a minute. Kept in the database (PresenceTab), so
+ * that every backend instance sees every tab. Only a warning: the last save
+ * wins.
  */
 
 const PRESENCE_TTL_MS = 150_000;
@@ -35,14 +39,6 @@ export interface PresenceReport extends PresenceTab {
   shadow: PresenceShadow | null;
 }
 
-interface PresenceEntry extends PresenceTab {
-  userName: string | null;
-  /** When the tab began to have unsaved changes in the tree; null if none. */
-  editingSince: number | null;
-  shadow: PresenceShadow | null;
-  seenAt: number;
-}
-
 function badRequest(message: string): HajkError {
   return new HajkError(
     HttpStatusCodes.BAD_REQUEST,
@@ -59,10 +55,13 @@ const isOneOf = <T extends string>(
   value: unknown
 ): value is T => values.includes(value as T);
 
-class PresenceService {
-  // By tab: a tab is on one page at a time.
-  #entries = new Map<string, PresenceEntry>();
+const objectOrNull = (value: Prisma.JsonValue | null) =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value
+    : null;
 
+// A tab is on one page at a time: one row per tab.
+class PresenceService {
   /** Reads which tab and page a request is about (a query or a body). */
   parseTab(value: unknown): PresenceTab {
     const raw = (value ?? {}) as Record<string, unknown>;
@@ -93,63 +92,73 @@ class PresenceService {
     return { ...tab, editing, shadow: shadow as PresenceShadow | null };
   }
 
-  report({ editing, shadow, ...tab }: PresenceReport, userName: string | null) {
-    this.#prune();
-    const now = Date.now();
-    const previous = this.#entries.get(tab.clientId);
+  async report(
+    { editing, shadow, ...tab }: PresenceReport,
+    userName: string | null
+  ) {
+    const now = new Date();
+    await prisma.presenceTab.deleteMany({
+      where: { seenAt: { lt: new Date(now.getTime() - PRESENCE_TTL_MS) } },
+    });
+    const previous = await prisma.presenceTab.findUnique({
+      where: { clientId: tab.clientId },
+      select: { type: true, resourceId: true, editingSince: true },
+    });
     const since =
-      previous?.type === tab.type && previous.id === tab.id
+      previous?.type === tab.type && previous.resourceId === tab.id
         ? previous.editingSince
         : null;
-    this.#entries.set(tab.clientId, {
-      ...tab,
+    const row = {
+      type: tab.type,
+      resourceId: tab.id,
       userName,
       editingSince: editing ? (since ?? now) : null,
-      shadow: editing ? shadow : null,
+      shadow:
+        editing && shadow !== null
+          ? (shadow as Prisma.InputJsonValue)
+          : Prisma.DbNull,
       seenAt: now,
+    };
+    await prisma.presenceTab.upsert({
+      where: { clientId: tab.clientId },
+      create: { clientId: tab.clientId, ...row },
+      update: row,
     });
   }
 
   /** Removes the tab, unless it has already moved on to another page. */
-  leave({ clientId, type, id }: PresenceTab) {
-    const entry = this.#entries.get(clientId);
-    if (entry?.type === type && entry.id === id) {
-      this.#entries.delete(clientId);
-    }
+  async leave({ clientId, type, id }: PresenceTab) {
+    await prisma.presenceTab.deleteMany({
+      where: { clientId, type, resourceId: id },
+    });
   }
 
   /** The other tabs editing the map's or group's tree, with their drafts. */
-  getEditors({ clientId, type, id }: PresenceTab) {
-    this.#prune();
-    const editors: {
-      userName: string | null;
-      since: string;
-      shadow: PresenceShadow | null;
-    }[] = [];
-    for (const entry of this.#entries.values()) {
-      if (
-        entry.type === type &&
-        entry.id === id &&
-        entry.clientId !== clientId &&
-        entry.editingSince !== null
-      ) {
-        editors.push({
-          userName: entry.userName,
-          since: new Date(entry.editingSince).toISOString(),
-          shadow: entry.shadow,
-        });
-      }
-    }
-    return { editors };
-  }
-
-  #prune() {
-    const oldest = Date.now() - PRESENCE_TTL_MS;
-    for (const [clientId, entry] of this.#entries) {
-      if (entry.seenAt < oldest) {
-        this.#entries.delete(clientId);
-      }
-    }
+  async getEditors({ clientId, type, id }: PresenceTab) {
+    const rows = await prisma.presenceTab.findMany({
+      where: {
+        type,
+        resourceId: id,
+        clientId: { not: clientId },
+        editingSince: { not: null },
+        seenAt: { gte: new Date(Date.now() - PRESENCE_TTL_MS) },
+      },
+      select: { userName: true, editingSince: true, shadow: true },
+      orderBy: { editingSince: "asc" },
+    });
+    return {
+      editors: rows.flatMap(({ userName, editingSince, shadow }) =>
+        editingSince
+          ? [
+              {
+                userName,
+                since: editingSince.toISOString(),
+                shadow: objectOrNull(shadow),
+              },
+            ]
+          : []
+      ),
+    };
   }
 }
 

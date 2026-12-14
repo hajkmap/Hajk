@@ -5,6 +5,7 @@ import {
 } from "../../utils/parse-group-header.ts";
 
 import { type Request } from "express";
+import type { FlushRecord } from "../cache-flush.service.ts";
 
 const ErrorNotImplemented = "The method '{name}' is not implemented!";
 
@@ -90,8 +91,14 @@ class AdBaseService {
     return null;
   }
 
-  async flushStores(): Promise<unknown> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async flushStores(flushedBy: string | null = null): Promise<unknown> {
     this.logger.warn(ErrorNotImplemented.replace("{name}", "flushStores"));
+    return null;
+  }
+
+  /** The latest flush of what is kept from AD; null when nothing is kept. */
+  async lastFlush(): Promise<FlushRecord | null> {
     return null;
   }
 

@@ -10,7 +10,7 @@ class PresenceController {
   // Whether the tab is editing the page's tree, sent when that changes and as
   // a heartbeat.
   report = asyncHandler(async (req: Request, res: Response) => {
-    PresenceService.report(
+    await PresenceService.report(
       PresenceService.parseReport(req.body),
       await userNameOf(req, res)
     );
@@ -19,7 +19,7 @@ class PresenceController {
 
   // Also sent as a beacon when the tab closes, so it is all in the query.
   leave = asyncHandler(async (req: Request, res: Response) => {
-    PresenceService.leave(PresenceService.parseTab(req.query));
+    await PresenceService.leave(PresenceService.parseTab(req.query));
     res.status(HttpStatusCodes.NO_CONTENT).end();
   });
 
@@ -27,7 +27,7 @@ class PresenceController {
   getPresence = asyncHandler(async (req: Request, res: Response) => {
     const tab = PresenceService.parseTab(req.query);
     res.status(HttpStatusCodes.OK).json({
-      ...PresenceService.getEditors(tab),
+      ...(await PresenceService.getEditors(tab)),
       saved: await LayerTreeService.getTreeSaved(tab.type, tab.id),
     });
   });
