@@ -6,6 +6,7 @@ import { useServices } from "../api/services/hooks";
 import { useLayers } from "../api/layers/hooks";
 import { useGroups } from "../api/groups/hooks";
 import { useTools } from "../api/tools/hooks";
+import IssuesPanel from "./home/components/issues-panel";
 import MapsPanel from "./home/components/maps-panel";
 import ServicesPanel from "./home/components/services-panel";
 import LayersPanel from "./home/components/layers-panel";
@@ -59,6 +60,10 @@ export default function IndexPage() {
   return (
     <Page title={t("common.home")}>
       <Grid component="div" container spacing={2}>
+        <Grid component="div" size={12} sx={{ "&:empty": { display: "none" } }}>
+          <IssuesPanel />
+        </Grid>
+
         <Grid component="div" size={12}>
           <OverviewPanel items={overviewItems} />
         </Grid>
