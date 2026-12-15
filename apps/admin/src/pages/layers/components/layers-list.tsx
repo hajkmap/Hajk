@@ -47,6 +47,7 @@ import { useNavigate } from "react-router";
 import { SquareSpinnerComponent } from "../../../components/progress/square-progress";
 import DialogWrapper from "../../../components/flexible-dialog";
 import CreateButton from "../../../components/create-button";
+import { useCreateDialogRequest } from "../../../hooks/use-create-dialog-request";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "react-toastify";
 import LayerKindBadge from "./layer-kind-badge";
@@ -195,7 +196,8 @@ export default function LayersList({
   const { data: usageSummary, isLoading: isLoadingUsageSummary } =
     useLayersUsageSummary();
   const navigate = useNavigate();
-  const [open, setOpen] = useState<boolean>(false);
+  const createDialogRequested = useCreateDialogRequest();
+  const [open, setOpen] = useState<boolean>(createDialogRequested);
   const { data: services } = useServices();
   const { recheck, checking } = useRecheckService();
 

@@ -36,6 +36,7 @@ import { useLayers } from "../../../api/layers";
 import type { Layer } from "../../../api/layers";
 import DialogWrapper from "../../../components/flexible-dialog";
 import CreateButton from "../../../components/create-button";
+import { useCreateDialogRequest } from "../../../hooks/use-create-dialog-request";
 import {
   ListFilterField,
   ListFilterRow,
@@ -107,7 +108,8 @@ export default function GroupsList({
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [availabilityFilter, setAvailabilityFilter] =
     useState<AvailabilityFilter>("");
-  const [open, setOpen] = useState<boolean>(false);
+  const createDialogRequested = useCreateDialogRequest();
+  const [open, setOpen] = useState<boolean>(createDialogRequested);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);

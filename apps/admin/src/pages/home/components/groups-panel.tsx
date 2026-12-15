@@ -1,12 +1,15 @@
 import { useMemo } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGroups } from "../../../api/groups";
+import { CREATE_DIALOG_REQUEST_STATE } from "../../../hooks/use-create-dialog-request";
 import SummaryPanel, { MAX_ITEMS } from "./summary-panel";
 import GroupCard from "./group-card";
 import { savedTime } from "./saved-time";
 
 export default function GroupsPanel() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { data: groups = [], isLoading } = useGroups();
 
   const shownGroups = useMemo(
@@ -27,6 +30,10 @@ export default function GroupsPanel() {
       items={shownGroups}
       getKey={(group) => group.id}
       renderItem={(group) => <GroupCard group={group} />}
+      createLabel={t("groups.create")}
+      onCreate={() =>
+        void navigate("/groups", { state: CREATE_DIALOG_REQUEST_STATE })
+      }
     />
   );
 }

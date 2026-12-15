@@ -1,10 +1,12 @@
 import { useMemo } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   SERVICE_STATUS,
   useServices,
   type Service,
 } from "../../../api/services";
+import { CREATE_DIALOG_REQUEST_STATE } from "../../../hooks/use-create-dialog-request";
 import SummaryPanel, { MAX_ITEMS } from "./summary-panel";
 import ServiceCard from "./service-card";
 import { savedTime } from "./saved-time";
@@ -15,6 +17,7 @@ function statusRank(service: Service): number {
 
 export default function ServicesPanel() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { data: services = [], isLoading } = useServices();
 
   const shownServices = useMemo(
@@ -38,6 +41,10 @@ export default function ServicesPanel() {
       items={shownServices}
       getKey={(service) => service.id}
       renderItem={(service) => <ServiceCard service={service} />}
+      createLabel={t("services.dialog.addBtn")}
+      onCreate={() =>
+        void navigate("/services", { state: CREATE_DIALOG_REQUEST_STATE })
+      }
     />
   );
 }

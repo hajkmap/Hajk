@@ -44,6 +44,7 @@ import {
 } from "../../../api/services";
 import { getDeleteServiceErrorMessage } from "../../../api/services/error-messages";
 import DialogWrapper from "../../../components/flexible-dialog";
+import { useCreateDialogRequest } from "../../../hooks/use-create-dialog-request";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { toast } from "react-toastify";
 import StyledDataGrid from "../../../components/data-grid";
@@ -139,7 +140,8 @@ export default function ServicesList({
   const [statusFilter, setStatusFilter] = useState<SERVICE_STATUS | "">("");
   const [availabilityFilter, setAvailabilityFilter] =
     useState<AvailabilityFilter>("");
-  const [open, setOpen] = useState<boolean>(false);
+  const createDialogRequested = useCreateDialogRequest();
+  const [open, setOpen] = useState<boolean>(createDialogRequested);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
     null,
