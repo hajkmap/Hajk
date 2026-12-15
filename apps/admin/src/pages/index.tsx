@@ -8,6 +8,7 @@ import { useGroups } from "../api/groups/hooks";
 import { useTools } from "../api/tools/hooks";
 import MapsPanel from "./home/components/maps-panel";
 import ServicesPanel from "./home/components/services-panel";
+import LayersPanel from "./home/components/layers-panel";
 import GroupsPanel from "./home/components/groups-panel";
 import OverviewPanel, {
   type OverviewItem,
@@ -68,6 +69,10 @@ export default function IndexPage() {
 
         <Grid component="div" size={12}>
           <ServicesPanel />
+        </Grid>
+
+        <Grid component="div" size={12}>
+          <LayersPanel />
         </Grid>
 
         <Grid component="div" size={12}>
