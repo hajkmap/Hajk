@@ -62,6 +62,7 @@ const defaultLayerMenuOptions = {
   dropdownThemeMaps: false,
   minMaxZoomAlertOnToggleOnly: false,
   cqlFilterVisible: false,
+  cqlFilterDownloadVisible: false,
   showLegendByDefault: false,
   renderSpecialBackgroundsAtBottom: false,
 };
@@ -648,6 +649,9 @@ class Menu extends Component {
           cqlFilterVisible:
             existingConfig.cqlFilterVisible ??
             defaultLayerMenuOptions.cqlFilterVisible,
+          cqlFilterDownloadVisible:
+            existingConfig.cqlFilterDownloadVisible ??
+            defaultLayerMenuOptions.cqlFilterDownloadVisible,
           showLegendByDefault:
             existingConfig.showLegendByDefault ??
             defaultLayerMenuOptions.showLegendByDefault,
@@ -880,6 +884,7 @@ class Menu extends Component {
       instruction: this.state.instruction,
       minMaxZoomAlertOnToggleOnly: this.state.minMaxZoomAlertOnToggleOnly,
       cqlFilterVisible: this.state.cqlFilterVisible,
+      cqlFilterDownloadVisible: this.state.cqlFilterDownloadVisible,
       showLegendByDefault: this.state.showLegendByDefault,
       renderSpecialBackgroundsAtBottom:
         this.state.renderSpecialBackgroundsAtBottom,
@@ -2416,6 +2421,28 @@ class Menu extends Component {
                     className="fa fa-question-circle"
                     data-toggle="tooltip"
                     title="När rutan är ikryssad visas ett fält för CQL-filter. Inställningen är global och visas för alla lager när rutan är ikryssad."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="cqlFilterDownloadVisible"
+                  name="cqlFilterDownloadVisible"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.cqlFilterDownloadVisible}
+                  disabled={!this.state.cqlFilterVisible}
+                />
+                &nbsp;
+                <label
+                  className="long-label"
+                  htmlFor="cqlFilterDownloadVisible"
+                >
+                  Visa nedladdning i CQL-filtret{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="Visar en knapp i lagrets filter som laddar ner de objekt som matchar filtret (CSV, GeoJSON eller Shape) direkt från GeoServer via WFS. Kräver att lagret har en WFS-tjänst."
                   />
                 </label>
               </div>
