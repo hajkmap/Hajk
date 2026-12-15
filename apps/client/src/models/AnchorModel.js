@@ -97,16 +97,13 @@ class AnchorModel {
         layer.getSource().on("change", async ({ target }) => {
           if (typeof target.getParams !== "function") return;
 
-          // Update CQL filters only if a real value exists and layer is visible
+          // Keep the hash in step with the layer. An empty filter, which is
+          // what Återställ leaves behind, must be removed; previously it was
+          // only removed when the layer was hidden.
           const cqlFilterForCurrentLayer = target.getParams()?.CQL_FILTER;
-          if (
-            cqlFilterForCurrentLayer !== null &&
-            cqlFilterForCurrentLayer !== undefined &&
-            layer.getVisible()
-          ) {
+          if (layer.getVisible() && cqlFilterForCurrentLayer) {
             this.#cqlFilters[layerId] = cqlFilterForCurrentLayer;
-          } else if (!layer.getVisible()) {
-            // Remove CQL filter if layer is not visible
+          } else {
             delete this.#cqlFilters[layerId];
           }
 

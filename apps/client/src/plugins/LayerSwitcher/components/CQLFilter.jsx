@@ -1,483 +1,520 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  OutlinedInput,
+  Box,
+  Button,
+  FormControlLabel,
   IconButton,
   InputAdornment,
-  Stack,
-  Typography,
-  Select,
   MenuItem,
-  Tooltip,
+  OutlinedInput,
+  Select,
+  Stack,
+  Switch,
+  Typography,
 } from "@mui/material";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import AddBoxIcon from "@mui/icons-material/AddBox";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import RemoveCircleIcon from "@mui/icons-material/RemoveCircle";
 import HajkToolTip from "components/HajkToolTip";
+import { combineCqlFilters, stripBaseCqlFilter } from "utils/cqlFilter";
+import {
+  KIND_LABELS,
+  buildCql,
+  cloneRows,
+  createRow,
+  operatorLabel,
+  operatorsForKind,
+  parseCql,
+  parseValueList,
+} from "./attributeFilter/cqlRows";
+import {
+  compareDisplayText,
+  fetchFieldInfos,
+} from "./attributeFilter/wfsRequests";
+import {
+  AUTO_LOAD_PAGES,
+  EMPTY_VALUE_STATE,
+  describeValueState,
+  loadValuePages,
+  valueList,
+} from "./attributeFilter/valuePaging";
+import ValueInput from "./attributeFilter/ValueInput";
+import {
+  ellipsisSelectSx,
+  ellipsisTextSx,
+  valueInputType,
+} from "./attributeFilter/valueInputShared";
+import SavedFilters from "./attributeFilter/SavedFilters";
+import FilterResultBar from "./attributeFilter/FilterResultBar";
 
-export default function CQLFilter({ layer }) {
-  const operatorOptions = ["=", "!=", ">", "<", ">=", "<=", "LIKE", "ILIKE"];
-  const [fieldNames, setFieldNames] = useState([]);
-  const [rows, setRows] = useState([
-    {
-      open: false,
-      field: "",
-      operator: "=",
-      value: "",
-      logic: "AND",
-      close: false,
-    },
-  ]);
-  const [cqlFilter, setCqlFilter] = useState("");
+// The rows are kept on the layer so the panel can be reopened without having
+// to parse the CQL back (which loses the field data types).
+const FILTER_STATE_KEY = "cqlFilterState";
 
+function getActiveCql(layer) {
+  return layer?.getSource?.()?.getParams?.()?.CQL_FILTER || "";
+}
+
+function getBaseCql(layer) {
+  return layer?.get?.("defaultCqlFilter") || "";
+}
+
+function getFieldConfig(layer) {
+  const lower = (fields) => (fields || []).map((f) => String(f).toLowerCase());
+  const list = lower(layer?.get?.("cqlFilterListFields"));
+  const text = lower(layer?.get?.("cqlFilterTextFields"));
+  return { list, text, configured: list.length + text.length > 0 };
+}
+
+function rowsFromLayer(layer) {
+  const userCql = stripBaseCqlFilter(getActiveCql(layer), getBaseCql(layer));
+  const stored = layer?.get?.(FILTER_STATE_KEY);
+  if (stored?.userCql === userCql && stored.rows?.length) {
+    return cloneRows(stored.rows);
+  }
+  if (!userCql) return [createRow()];
+  try {
+    const parsed = parseCql(userCql);
+    return parsed.length ? parsed : [createRow()];
+  } catch (err) {
+    console.warn("Failed to parse CQL filter, using empty rows.", err);
+    return [createRow()];
+  }
+}
+
+export default function CQLFilter({ layer, downloadEnabled = false }) {
+  const [fieldInfos, setFieldInfos] = useState(null);
+  const [valuesByField, setValuesByField] = useState({});
+  const [rows, setRows] = useState(() => rowsFromLayer(layer));
+  const [activeCql, setActiveCql] = useState(() => getActiveCql(layer));
+  const [rowsLayer, setRowsLayer] = useState(layer);
+  const [useSelect, setUseSelect] = useState(true);
+  const [visibleVersion, setVisibleVersion] = useState(0);
+  const currentLayerRef = useRef(layer);
+  const pendingFieldsRef = useRef(new Set());
+
+  // The form mirrors a filter that already lives on the layer. Reset it while
+  // rendering when the layer changes, instead of copying it in an effect.
+  if (layer !== rowsLayer) {
+    setRowsLayer(layer);
+    setRows(rowsFromLayer(layer));
+    setActiveCql(getActiveCql(layer));
+    setFieldInfos(null);
+    setValuesByField({});
+  }
+
+  const baseCql = getBaseCql(layer);
+  const fieldConfig = getFieldConfig(layer);
   const disabled = !layer?.getVisible();
+  const kindByField = Object.fromEntries(
+    (fieldInfos || []).map((info) => [info.name, info.kind])
+  );
 
-  // Fetch field names from Map server if layer is enabled
-
-  useEffect(() => {
-    if (!layer || disabled) return;
-
-    let isActive = true;
-    getFieldNames(layer).then((fields) => {
-      if (isActive) setFieldNames(fields);
-    });
-    return () => {
-      isActive = false;
-    };
-  }, [layer, disabled]);
-
-  const getFieldNames = async (layer) => {
-    const source = layer.getSource();
-    if (!source) return [];
-
-    // --- Get URL whether source is TileWMS or ImageWMS ---
-    let wmsUrl = null;
-
-    if (typeof source.getUrls === "function") {
-      const urls = source.getUrls();
-      wmsUrl = urls && urls.length > 0 ? urls[0] : null;
-    } else if (typeof source.getUrl === "function") {
-      wmsUrl = source.getUrl();
-    }
-
-    if (!wmsUrl) {
-      console.error("Unable to determine WMS URL");
-      return [];
-    }
-
-    const typeName = source.getParams().LAYERS;
-
-    // Convert WMS url to WFS
-
-    let wfsUrl = wmsUrl.includes("/wms")
-      ? wmsUrl.replace(/\/wms.*/, "/wfs")
-      : wmsUrl.includes("/ows")
-        ? wmsUrl.replace(/\/ows.*/, "/ows")
-        : null;
-    if (!wfsUrl) return [];
-
-    const describeUrl = `${wfsUrl}?service=WFS&version=1.1.0&request=DescribeFeatureType&typename=${typeName}`;
-
-    // try to get the field names, otherwise return empty array
-
-    try {
-      const response = await fetch(describeUrl);
-      const text = await response.text();
-      const parser = new DOMParser();
-      const xml = parser.parseFromString(text, "text/xml");
-      const elements = xml.getElementsByTagName("xsd:element").length
-        ? xml.getElementsByTagName("xsd:element")
-        : xml.getElementsByTagName("element");
-      const fields = Array.from(elements).map((el) => el.getAttribute("name"));
-      return fields;
-    } catch (err) {
-      console.error("DescribeFeatureType error:", err);
-      return [];
-    }
+  const fieldMode = (field) => {
+    if (!fieldConfig.configured) return useSelect ? "list" : "text";
+    return fieldConfig.text.includes(String(field).toLowerCase())
+      ? "text"
+      : "list";
   };
 
-  // Parse CQL into rows
+  const availableFields = (fieldInfos || [])
+    .map((info) => info.name)
+    .filter(
+      (name) =>
+        !fieldConfig.configured ||
+        fieldConfig.list.includes(name.toLowerCase()) ||
+        fieldConfig.text.includes(name.toLowerCase())
+    )
+    .sort(compareDisplayText);
+
+  const neededFieldsKey = fieldInfos
+    ? [
+        ...new Set(
+          rows
+            .filter(
+              (row) =>
+                row.field &&
+                valueInputType(
+                  row,
+                  kindByField[row.field],
+                  fieldMode(row.field)
+                ) === "list"
+            )
+            .map((row) => row.field)
+        ),
+      ]
+        .sort()
+        .join("\u0000")
+    : "";
 
   useEffect(() => {
-    if (!layer) return;
-    const source = layer.getSource?.();
-    const activeCQL = source?.getParams?.()?.CQL_FILTER || "";
-    setCqlFilter(activeCQL);
-
-    if (activeCQL.trim()) {
-      try {
-        const parsedRows = parseCQL(activeCQL);
-        if (parsedRows.length) setRows(parsedRows);
-      } catch (err) {
-        console.warn("Failed to parse CQL filter, using empty rows.", err);
-      }
-    }
+    currentLayerRef.current = layer;
+    pendingFieldsRef.current = new Set();
   }, [layer]);
 
-  // Parce CQL filter
+  useEffect(() => {
+    if (!layer) return undefined;
+    const onVisibleChange = () => setVisibleVersion((version) => version + 1);
+    layer.on("change:visible", onVisibleChange);
+    return () => layer.un("change:visible", onVisibleChange);
+  }, [layer]);
 
-  const parseCQL = (cql) => {
-    if (!cql || !cql.trim()) return [];
-    const regex =
-      /\(|\)|AND|OR|(\w+)\s*(=|!=|>|<|>=|<=|LIKE|ILIKE)\s*('([^']*)'|[0-9.]+)/gi;
-    const matches = [...cql.matchAll(regex)];
-    if (!matches.length) return [];
-
-    const parsed = [];
-    let lastLogic = "AND";
-    const stack = [];
-
-    matches.forEach((t) => {
-      const token = t[0].trim();
-      if (!token) return;
-
-      if (token === "(") {
-        stack.push(parsed.length);
-      } else if (token === ")") {
-        if (stack.length > 0) {
-          const idx = stack.pop();
-          if (parsed[idx]) parsed[idx].close = true;
-        }
-      } else if (
-        token.toUpperCase() === "AND" ||
-        token.toUpperCase() === "OR"
-      ) {
-        lastLogic = token.toUpperCase();
-      } else {
-        const m = token.match(
-          /(\w+)\s*(=|!=|>|<|>=|<=|LIKE|ILIKE)\s*('([^']*)'|[0-9.]+)/i
-        );
-        if (m) {
-          parsed.push({
-            open: stack.length > 0,
-            field: m[1],
-            operator: m[2],
-            value: m[4] ?? m[3],
-            logic: parsed.length === 0 ? "" : lastLogic,
-            close: false,
-          });
-        }
-      }
+  useEffect(() => {
+    if (!layer) return undefined;
+    let cancelled = false;
+    fetchFieldInfos(layer).then((infos) => {
+      if (!cancelled) setFieldInfos(infos);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [layer]);
 
-    return parsed;
+  useEffect(() => {
+    if (!layer || !neededFieldsKey) return;
+    neededFieldsKey.split("\u0000").forEach((field) => {
+      if (valuesByField[field] || pendingFieldsRef.current.has(field)) return;
+      pendingFieldsRef.current.add(field);
+      const requestLayer = layer;
+      loadValuePages({
+        layer,
+        field,
+        kind: (fieldInfos || []).find((info) => info.name === field)?.kind,
+        baseCql,
+        state: EMPTY_VALUE_STATE,
+        maxPages: AUTO_LOAD_PAGES,
+        isCurrent: () => currentLayerRef.current === requestLayer,
+        onState: (state) =>
+          setValuesByField((current) => ({ ...current, [field]: state })),
+        onFinished: () => pendingFieldsRef.current.delete(field),
+      });
+    });
+  }, [layer, neededFieldsKey, valuesByField, baseCql, fieldInfos]);
+
+  const loadMoreValues = (field, loadAll = false) => {
+    const state = valuesByField[field];
+    if (
+      !layer ||
+      !state ||
+      state.done ||
+      state.loading ||
+      pendingFieldsRef.current.has(field)
+    ) {
+      return;
+    }
+    pendingFieldsRef.current.add(field);
+    setValuesByField((current) => ({
+      ...current,
+      [field]: { ...state, loading: true, loadingAll: loadAll },
+    }));
+    const requestLayer = layer;
+    loadValuePages({
+      layer,
+      field,
+      kind: kindByField[field],
+      baseCql,
+      state,
+      maxPages: AUTO_LOAD_PAGES,
+      loadAll,
+      isCurrent: () => currentLayerRef.current === requestLayer,
+      onState: (next) =>
+        setValuesByField((current) => ({ ...current, [field]: next })),
+      onFinished: () => pendingFieldsRef.current.delete(field),
+    });
   };
 
-  // Build CQL string from rows
-
-  const buildCQL = (rows) => {
-    return rows
-      .filter((r) => r.field && r.operator && r.value)
-      .map((r, i) => {
-        let part = "";
-        if (r.open) part += "(";
-        const isNumber = !isNaN(r.value);
-        const safeValue = r.value.replace(/'/g, "''");
-        part += isNumber
-          ? `${r.field} ${r.operator} ${r.value}`
-          : `${r.field} ${r.operator} '${safeValue}'`;
-        if (r.close) part += ")";
-        if (i > 0 && r.logic) part = `${r.logic} ${part}`;
-        return part;
-      })
-      .join(" ");
+  const applyRows = (nextRows) => {
+    setRows(nextRows);
+    const userCql = buildCql(nextRows, kindByField);
+    const filter = combineCqlFilters(baseCql, userCql);
+    layer?.getSource?.()?.updateParams?.({ CQL_FILTER: filter });
+    layer?.set?.(FILTER_STATE_KEY, { userCql, rows: nextRows });
+    setActiveCql(filter || "");
   };
 
-  // Update GeoServer CQL Filter
-
-  const updateFilter = () => {
+  const updateRow = (index, key, val) => {
     if (disabled) return;
-    const filter = cqlFilter.trim() || undefined;
-    const source = layer?.getSource?.();
-    if (source?.updateParams) source.updateParams({ CQL_FILTER: filter });
+    const next = rows.map((row, i) => {
+      if (i !== index) return row;
+      const updated = { ...row, [key]: val };
+      if (key === "field") {
+        const allowed = operatorsForKind(kindByField[val]);
+        if (!allowed.includes(updated.operator)) updated.operator = allowed[0];
+        updated.value = updated.operator === "IN" ? [] : "";
+      }
+      if (key === "operator") {
+        const current = parseValueList(row.value);
+        updated.value = val === "IN" ? current : current[0] || "";
+      }
+      return updated;
+    });
+    applyRows(next);
   };
 
-  // Row handlers
-
-  const updateRow = (i, key, val) => {
-    if (disabled) return;
-    const updated = [...rows];
-    updated[i][key] = val;
-    setRows(updated);
-    setCqlFilter(buildCQL(updated));
-  };
-  const toggleRow = (i, key) => {
-    if (disabled) return;
-    const updated = [...rows];
-    updated[i][key] = !updated[i][key];
-    setRows(updated);
-    setCqlFilter(buildCQL(updated));
-  };
   const addRow = () => {
-    if (disabled) return;
-    const updated = [
-      ...rows,
-      {
-        open: false,
-        field: "",
-        operator: "=",
-        value: "",
-        logic: "AND",
-        close: false,
-      },
-    ];
-    setRows(updated);
-    setCqlFilter(buildCQL(updated));
-  };
-  const removeRow = (i) => {
-    if (disabled) return;
-    const updated = rows.filter((_, idx) => idx !== i);
-    setRows(updated);
-    setCqlFilter(buildCQL(updated));
+    if (!disabled) setRows([...rows, createRow()]);
   };
 
-  // Render
+  const removeRow = (index) => {
+    if (disabled) return;
+    const remaining = rows.filter((_, i) => i !== index);
+    applyRows(remaining.length ? remaining : [createRow()]);
+  };
+
+  const resetFilter = () => {
+    if (!disabled) applyRows([createRow()]);
+  };
+
+  const fieldPlaceholder = !fieldInfos
+    ? "Hämtar fält..."
+    : availableFields.length
+      ? "Välj fält"
+      : "Inga fält hittades";
+  const showFieldSelect = fieldConfig.configured || useSelect;
 
   return (
-    <Stack spacing={1}>
-      <Typography sx={{ flexGrow: 1, flexBasis: "25%" }} variant="subtitle2">
-        Attributbaserad filtrering
-      </Typography>
-      {rows.map((row, i) => (
-        <Stack
-          key={i}
-          direction="row"
-          spacing={1}
-          sx={{
-            alignItems: "center",
-          }}
-        >
-          {i > 0 && (
-            <IconButton
-              size="small"
-              onClick={() =>
-                updateRow(i, "logic", row.logic === "AND" ? "OR" : "AND")
-              }
-              disabled={disabled}
-              sx={(theme) => ({
-                border: `1px solid ${theme.palette.divider}`,
-                backgroundColor: disabled
-                  ? theme.palette.action.disabledBackground
-                  : theme.palette.action.selected,
-                color: disabled
-                  ? theme.palette.text.disabled
-                  : theme.palette.text.primary,
-                fontSize: "0.75rem",
-                width: 40,
-                height: 28,
-                borderRadius: 0,
-                "&:hover": {
-                  backgroundColor: disabled
-                    ? theme.palette.action.disabledBackground
-                    : theme.palette.action.hover,
-                },
-              })}
-            >
-              {row.logic}
-            </IconButton>
-          )}
-
-          {/* ( toggle */}
-          <Tooltip title="Lägg till/ta bort vänsterparentes">
-            <span>
-              <IconButton
+    <Stack spacing={1.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Typography variant="subtitle2">Filtrera på attribut</Typography>
+        {fieldConfig.configured ? null : (
+          <FormControlLabel
+            sx={{ mr: 0 }}
+            control={
+              <Switch
                 size="small"
-                onClick={() => toggleRow(i, "open")}
+                checked={useSelect}
+                onChange={(e) => setUseSelect(e.target.checked)}
                 disabled={disabled}
-                sx={(theme) => ({
-                  position: "relative",
-                  width: 20,
-                  height: 28,
-                  borderRadius: 0,
-                  border: `1px solid ${theme.palette.divider}`,
-                  backgroundColor: row.open
-                    ? theme.palette.primary.dark
-                    : disabled
-                      ? theme.palette.action.disabledBackground
-                      : theme.palette.action.hover,
-                  color: row.open
-                    ? theme.palette.primary.contrastText
-                    : disabled
-                      ? theme.palette.text.disabled
-                      : theme.palette.text.primary,
-                  "&:hover": {
-                    backgroundColor: row.open
-                      ? theme.palette.primary.dark
-                      : disabled
-                        ? theme.palette.action.disabledBackground
-                        : theme.palette.action.hover,
-                    border: `1px solid ${theme.palette.divider}`,
-                  },
-                })}
-              >
-                (
-              </IconButton>
-            </span>
-          </Tooltip>
+              />
+            }
+            label={
+              <Typography variant="body2">
+                {useSelect ? "Lista" : "Fritext"}
+              </Typography>
+            }
+          />
+        )}
+      </Stack>
+      <Typography variant="body2" color="text.secondary">
+        {showFieldSelect
+          ? "Välj fält, jämförelse och värde. Flera villkor kan kombineras med OCH eller ELLER."
+          : "Skriv fältnamn och värde. Flera villkor kan kombineras med OCH eller ELLER."}
+      </Typography>
 
-          {/* Select or write field name in case field names cannot be accessed */}
-          {fieldNames.length > 0 ? (
+      {baseCql ? (
+        <HajkToolTip title="Fast filter som alltid gäller för lagret. Det kan inte ändras eller tas bort.">
+          <Box component="span" sx={{ display: "block" }}>
+            <OutlinedInput
+              size="small"
+              fullWidth
+              disabled
+              value={baseCql}
+              inputProps={{ "aria-label": "Fast filter" }}
+              startAdornment={
+                <InputAdornment position="start">
+                  <LockOutlinedIcon fontSize="small" />
+                </InputAdornment>
+              }
+              sx={{ height: 40, "& input": { textOverflow: "ellipsis" } }}
+            />
+          </Box>
+        </HajkToolTip>
+      ) : null}
+
+      {rows.map((row, i) => {
+        const kind = kindByField[row.field];
+        const operators = operatorsForKind(kind);
+        const operatorOptions = operators.includes(row.operator)
+          ? operators
+          : [...operators, row.operator];
+        const fieldOptions =
+          row.field && !availableFields.includes(row.field)
+            ? [...availableFields, row.field]
+            : availableFields;
+
+        return (
+          <Stack
+            key={row.id}
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: "center", flexWrap: "wrap" }}
+          >
+            {i > 0 && (
+              <HajkToolTip title="Byt mellan att båda villkoren måste stämma (OCH) eller att ett av dem räcker (ELLER)">
+                <IconButton
+                  size="small"
+                  onClick={() =>
+                    updateRow(i, "logic", row.logic === "AND" ? "OR" : "AND")
+                  }
+                  disabled={disabled}
+                  sx={(theme) => ({
+                    border: `1px solid ${theme.palette.divider}`,
+                    backgroundColor: theme.palette.action.selected,
+                    fontSize: "0.75rem",
+                    minWidth: 52,
+                    height: 32,
+                    borderRadius: 1,
+                  })}
+                >
+                  {row.logic === "OR" ? "ELLER" : "OCH"}
+                </IconButton>
+              </HajkToolTip>
+            )}
+
+            {showFieldSelect ? (
+              <Select
+                size="small"
+                displayEmpty
+                value={row.field}
+                onChange={(e) => updateRow(i, "field", e.target.value)}
+                disabled={disabled}
+                renderValue={(selected) => (
+                  <Box
+                    component="span"
+                    title={selected || undefined}
+                    sx={ellipsisTextSx}
+                  >
+                    {selected || fieldPlaceholder}
+                  </Box>
+                )}
+                sx={{ flex: 1, minWidth: 120, height: 40, ...ellipsisSelectSx }}
+              >
+                <MenuItem value="">{fieldPlaceholder}</MenuItem>
+                {fieldOptions.map((name) => (
+                  <MenuItem key={name} value={name}>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      sx={{ width: "100%", justifyContent: "space-between" }}
+                    >
+                      <span>{name}</span>
+                      {kindByField[name] ? (
+                        <Typography variant="caption" color="text.secondary">
+                          {KIND_LABELS[kindByField[name]]}
+                        </Typography>
+                      ) : null}
+                    </Stack>
+                  </MenuItem>
+                ))}
+              </Select>
+            ) : (
+              <OutlinedInput
+                size="small"
+                value={row.field}
+                placeholder="Fältnamn..."
+                onChange={(e) => updateRow(i, "field", e.target.value)}
+                disabled={disabled}
+                sx={{
+                  flex: 1,
+                  minWidth: 120,
+                  height: 40,
+                  "& input": { textOverflow: "ellipsis" },
+                }}
+              />
+            )}
+
             <Select
               size="small"
-              value={row.field}
-              onChange={(e) => updateRow(i, "field", e.target.value)}
-              displayEmpty
+              value={row.operator}
+              onChange={(e) => updateRow(i, "operator", e.target.value)}
               disabled={disabled}
-              sx={{ height: 30, width: "30%" }}
+              sx={{ minWidth: 128, height: 40 }}
             >
-              <MenuItem value="">
-                <em>Välj fältnamn</em>
-              </MenuItem>
-              {fieldNames.map((name) => (
-                <MenuItem key={name} value={name}>
-                  {name}
+              {operatorOptions.map((op) => (
+                <MenuItem key={op} value={op}>
+                  {operatorLabel(op, kind)}
                 </MenuItem>
               ))}
             </Select>
-          ) : (
-            <OutlinedInput
-              size="small"
-              value={row.field}
-              placeholder="Fältnamn..."
-              onChange={(e) => updateRow(i, "field", e.target.value)}
-              disabled={disabled}
-              sx={{ height: 30, width: "30%" }}
+
+            <ValueInput
+              key={`${row.id}-${row.field}`}
+              row={row}
+              kind={kind}
+              mode={fieldMode(row.field)}
+              values={
+                !row.field
+                  ? []
+                  : valuesByField[row.field]
+                    ? valueList(valuesByField[row.field])
+                    : undefined
+              }
+              hasMore={Boolean(
+                row.field &&
+                valuesByField[row.field] &&
+                !valuesByField[row.field].done
+              )}
+              loadingMore={Boolean(valuesByField[row.field]?.loading)}
+              valueStatus={
+                row.field && valuesByField[row.field]
+                  ? describeValueState(valuesByField[row.field])
+                  : ""
+              }
+              onLoadMore={() => loadMoreValues(row.field)}
+              onLoadAll={() => loadMoreValues(row.field, true)}
+              disabled={disabled || !row.field}
+              onChange={(value) => updateRow(i, "value", value)}
             />
-          )}
 
-          {/* Select operator */}
-          <Select
-            value={row.operator}
-            onChange={(e) => updateRow(i, "operator", e.target.value)}
-            size="small"
-            disabled={disabled}
-            sx={{ height: 32 }}
-          >
-            {operatorOptions.map((op) => (
-              <MenuItem key={op} value={op}>
-                {op}
-              </MenuItem>
-            ))}
-          </Select>
-
-          {/* Value input */}
-          <OutlinedInput
-            style={{ height: 30, width: "30%" }}
-            value={row.value}
-            placeholder="Värde..."
-            onChange={(e) => updateRow(i, "value", e.target.value)}
-            disabled={disabled}
-          />
-
-          {/* ) toggle */}
-          <Tooltip title="Lägg till/ta bort högerparentes">
-            <span>
-              <IconButton
-                size="small"
-                onClick={() => toggleRow(i, "close")}
-                disabled={disabled}
-                disableRipple
-                disableFocusRipple
-                sx={(theme) => ({
-                  border: `1px solid ${theme.palette.divider}`,
-                  width: 20,
-                  height: 28,
-                  borderRadius: 0,
-                  backgroundColor: row.close
-                    ? theme.palette.primary.dark
-                    : disabled
-                      ? theme.palette.action.disabledBackground
-                      : theme.palette.action.hover,
-                  color: row.close
-                    ? theme.palette.primary.contrastText
-                    : disabled
-                      ? theme.palette.text.disabled
-                      : theme.palette.text.primary,
-                  "&:hover": {
-                    backgroundColor: row.close
-                      ? theme.palette.primary.dark
-                      : disabled
-                        ? theme.palette.action.disabledBackground
-                        : theme.palette.action.hover,
-                    border: `1px solid ${theme.palette.divider}`,
-                  },
-                })}
-              >
-                )
-              </IconButton>
-            </span>
-          </Tooltip>
-
-          {/* Remove row */}
-          {i > 0 && (
-            <Tooltip title="Ta bort det här villkor">
-              <span>
-                <IconButton
-                  size="small"
-                  color="error"
-                  onClick={() => removeRow(i)}
-                  disabled={disabled}
-                >
-                  <RemoveCircleIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          )}
-        </Stack>
-      ))}
-      {/* Add row */}
-      <Tooltip title="Lägg till ett villkor">
-        <span>
-          <IconButton
-            size="small"
-            color="primary"
-            onClick={addRow}
-            disabled={disabled}
-            sx={{ width: 32, height: 32 }}
-          >
-            <AddBoxIcon />
-          </IconButton>
-        </span>
-      </Tooltip>
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{
-          alignItems: "center",
-          mt: 1,
-        }}
-      >
-        <Typography sx={{ flexGrow: 1, flexBasis: "25%" }} variant="subtitle2">
-          Filtreringstillstånd
-        </Typography>
-
-        <OutlinedInput
-          id="cqlfilter"
-          type="text"
-          size="small"
-          multiline
-          fullWidth
-          placeholder={buildCQL(rows)}
-          value={cqlFilter}
-          onChange={(e) => setCqlFilter(e.target.value)}
-          disabled={disabled}
-          endAdornment={
-            <InputAdornment position="end">
-              <HajkToolTip title="Tryck för att ladda om lagret med angivet filter">
+            {rows.length > 1 && (
+              <HajkToolTip title="Ta bort villkoret">
                 <span>
                   <IconButton
-                    edge="end"
-                    onClick={updateFilter}
                     size="small"
+                    color="error"
+                    onClick={() => removeRow(i)}
                     disabled={disabled}
                   >
-                    <RefreshIcon />
+                    <RemoveCircleIcon />
                   </IconButton>
                 </span>
               </HajkToolTip>
-            </InputAdornment>
-          }
-        />
+            )}
+          </Stack>
+        );
+      })}
+
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ justifyContent: "space-between" }}
+      >
+        <HajkToolTip title="Lägg till ett villkor">
+          <span>
+            <IconButton
+              size="small"
+              color="primary"
+              onClick={addRow}
+              disabled={disabled}
+            >
+              <AddBoxIcon />
+            </IconButton>
+          </span>
+        </HajkToolTip>
+        <Button size="small" onClick={resetFilter} disabled={disabled}>
+          Återställ
+        </Button>
       </Stack>
+
+      <SavedFilters
+        key={layer?.get?.("name")}
+        layerId={layer?.get?.("name")}
+        rows={rows}
+        canSave={Boolean(buildCql(rows, kindByField))}
+        disabled={disabled}
+        onApply={(savedRows) => applyRows(cloneRows(savedRows))}
+      />
+
+      <FilterResultBar
+        layer={layer}
+        cql={activeCql}
+        visibleVersion={visibleVersion}
+        downloadEnabled={downloadEnabled}
+      />
     </Stack>
   );
 }

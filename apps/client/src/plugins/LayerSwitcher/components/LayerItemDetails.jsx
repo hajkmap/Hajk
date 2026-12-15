@@ -65,6 +65,8 @@ function LayerItemDetails({
 
   const cqlFilterVisible =
     layerSwitcherConfig?.options.cqlFilterVisible || false;
+  const cqlFilterDownloadVisible =
+    layerSwitcherConfig?.options.cqlFilterDownloadVisible || false;
   const subLayerIndex =
     layerItemDetails?.subLayerIndex === undefined
       ? null
@@ -405,7 +407,10 @@ function LayerItemDetails({
                   pb: 2,
                 }}
               >
-                <CQLFilter layer={layerItemDetails.layer} />
+                <CQLFilter
+                  layer={layerItemDetails.layer}
+                  downloadEnabled={cqlFilterDownloadVisible}
+                />
               </Box>
             )}
             {layerItemDetails?.layer?.getProperties().filterable && (

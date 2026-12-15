@@ -3,6 +3,7 @@ import { layerHasLabelStyle } from "./labelStyle";
 import { getServiceLayers } from "./arcgisServiceInfo";
 import { parseExtent, parseOpacity, splitLegend } from "./arcgisHelpers";
 import { cleanLegend, getWmsLegends } from "./wmsLegendHelpers";
+import { combineCqlFilters } from "./cqlFilter";
 
 /**
  * CRSs whose official axis order is east/north (x/y). Every other CRS is
@@ -216,11 +217,13 @@ export default class ConfigMapper {
         searchGeometryField: args.searchGeometryField,
         legend: getLegends(),
         legendIcon: args.legendIcon,
+        defaultCqlFilter: args.defaultCqlFilter,
+        cqlFilterListFields: args.cqlFilterListFields,
+        cqlFilterTextFields: args.cqlFilterTextFields,
         params: {
           LAYERS: args.layers.join(","),
-          ...(args.cqlFilter && { CQL_FILTER: args.cqlFilter }), // nice way to add property only if needed
           FORMAT: args.imageFormat,
-          CQL_FILTER: args.defaultCqlFilter,
+          CQL_FILTER: combineCqlFilters(args.defaultCqlFilter, args.cqlFilter),
           INFO_FORMAT: args.infoFormat,
           VERSION: args.version || "1.1.1",
           [srsOrCrs]: projection || "EPSG:3006",
