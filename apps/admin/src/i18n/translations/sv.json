@@ -153,6 +153,8 @@
     "common.moveDown": "Flytta ner",
     "common.search": "Sök",
     "common.add": "Lägg till",
+    "common.addToFavorites": "Lägg till i favoriter",
+    "common.removeFromFavorites": "Ta bort från favoriter",
     "common.layerSwitcherOrder": "Lagerordning",
     "common.noLayersAvailable": "Inga lager tillgängliga",
     "common.noGroupsAvailable": "Inga grupper tillgängliga",

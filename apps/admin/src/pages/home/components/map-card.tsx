@@ -3,6 +3,7 @@ import MapIcon from "@mui/icons-material/Map";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useTranslation } from "react-i18next";
 import type { Map as MapRecord } from "../../../api/maps/types";
+import FavoriteButton from "../../../components/favorite-button";
 import SummaryCard from "./summary-card";
 import { primaryChipSx, warningChipSx } from "./chip-styles";
 
@@ -42,6 +43,7 @@ export default function MapCard({ map, isDefault, onDuplicate }: MapCardProps) {
       title={map.name}
       subtitle={map.projection?.code}
       chip={chip}
+      favorite={<FavoriteButton type="maps" id={map.id} />}
       counts={counts}
       lastSavedBy={map.lastSavedBy}
       lastSavedDate={map.lastSavedDate}

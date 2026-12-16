@@ -2,6 +2,7 @@ import { Chip } from "@mui/material";
 import NetworkPingIcon from "@mui/icons-material/NetworkPing";
 import { useTranslation } from "react-i18next";
 import { SERVICE_STATUS, type Service } from "../../../api/services";
+import FavoriteButton from "../../../components/favorite-button";
 import SummaryCard from "./summary-card";
 import { warningChipSx } from "./chip-styles";
 
@@ -42,6 +43,7 @@ export default function ServiceCard({ service }: ServiceCardProps) {
       title={service.name}
       subtitle={[service.type, service.serverType].filter(Boolean).join(" · ")}
       chip={chip}
+      favorite={<FavoriteButton type="services" id={service.id} />}
       counts={counts}
       lastSavedBy={service.lastSavedBy}
       lastSavedDate={service.lastSavedDate}

@@ -156,6 +156,8 @@
     "common.moveDown": "Move down",
     "common.search": "Search",
     "common.add": "Add",
+    "common.addToFavorites": "Add to favorites",
+    "common.removeFromFavorites": "Remove from favorites",
     "common.layerSwitcherOrder": "Layerswitcher order",
     "common.noLayersAvailable": "No layers available",
     "common.noGroupsAvailable": "No groups available",

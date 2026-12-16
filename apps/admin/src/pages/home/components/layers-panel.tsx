@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLayers, useLayersUsageSummary } from "../../../api/layers";
 import { useServices } from "../../../api/services";
 import { CREATE_DIALOG_REQUEST_STATE } from "../../../hooks/use-create-dialog-request";
+import { favoriteRank, useFavorites } from "../../../hooks/use-favorites";
 import SummaryPanel, { MAX_ITEMS } from "./summary-panel";
 import LayerCard from "./layer-card";
 import { savedTime } from "./saved-time";
@@ -15,13 +16,18 @@ export default function LayersPanel() {
   const { data: usageSummary, isLoading: usageSummaryLoading } =
     useLayersUsageSummary();
   const { data: services = [] } = useServices();
+  const { isFavorite } = useFavorites("layers");
 
   const shownLayers = useMemo(
     () =>
       [...layers]
-        .sort((a, b) => savedTime(b) - savedTime(a))
+        .sort(
+          (a, b) =>
+            favoriteRank(a, isFavorite) - favoriteRank(b, isFavorite) ||
+            savedTime(b) - savedTime(a),
+        )
         .slice(0, MAX_ITEMS),
-    [layers],
+    [layers, isFavorite],
   );
 
   return (

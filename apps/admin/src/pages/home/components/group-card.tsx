@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { GroupType, type Group } from "../../../api/groups";
 import AvailabilityChip from "../../../components/availability/availability-chip";
 import { isAvailableNow } from "../../../lib/availability";
+import FavoriteButton from "../../../components/favorite-button";
 import SummaryCard from "./summary-card";
 import { warningChipSx } from "./chip-styles";
 
@@ -38,6 +39,7 @@ export default function GroupCard({ group }: GroupCardProps) {
       title={group.name}
       subtitle={`${t("groups.type")}: ${t(`groupType.${typeKey}`)}`}
       chip={chip}
+      favorite={<FavoriteButton type="groups" id={group.id} />}
       counts={counts}
       lastSavedBy={group.lastSavedBy}
       lastSavedDate={group.lastSavedDate}

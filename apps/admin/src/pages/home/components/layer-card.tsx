@@ -10,6 +10,7 @@ import {
   LAYER_CATEGORY_I18N_KEYS,
   normalizeLayerCategory,
 } from "../../layers/layer-category";
+import FavoriteButton from "../../../components/favorite-button";
 import SummaryCard from "./summary-card";
 import { warningChipSx } from "./chip-styles";
 
@@ -56,6 +57,7 @@ export default function LayerCard({
         .filter(Boolean)
         .join(" · ")}
       chip={chip}
+      favorite={<FavoriteButton type="layers" id={layer.id} />}
       counts={counts}
       lastSavedBy={layer.lastSavedBy}
       lastSavedDate={layer.lastSavedDate}

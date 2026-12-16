@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useMaps } from "../../../api/maps/hooks";
 import type { Map as MapRecord } from "../../../api/maps/types";
 import { useDefaultMap } from "../../../hooks/use-default-map";
+import { favoriteRank, useFavorites } from "../../../hooks/use-favorites";
 import CreateMapDialog from "../../maps/components/create-map-dialog";
 import DuplicateMapDialog from "../../maps/components/duplicate-map-dialog";
 import SummaryPanel, { MAX_ITEMS } from "./summary-panel";
@@ -15,6 +16,7 @@ export default function MapsPanel() {
   const navigate = useNavigate();
   const { data: maps = [], isLoading } = useMaps();
   const { defaultMap } = useDefaultMap();
+  const { isFavorite } = useFavorites("maps");
   const [createOpen, setCreateOpen] = useState(false);
   const [duplicateSource, setDuplicateSource] = useState<MapRecord | null>(
     null,
@@ -26,10 +28,13 @@ export default function MapsPanel() {
         .sort((a, b) => {
           if (a.name === defaultMap) return -1;
           if (b.name === defaultMap) return 1;
-          return savedTime(b) - savedTime(a);
+          return (
+            favoriteRank(a, isFavorite) - favoriteRank(b, isFavorite) ||
+            savedTime(b) - savedTime(a)
+          );
         })
         .slice(0, MAX_ITEMS),
-    [maps, defaultMap],
+    [maps, defaultMap, isFavorite],
   );
 
   return (

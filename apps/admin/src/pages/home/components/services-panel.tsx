@@ -7,6 +7,7 @@ import {
   type Service,
 } from "../../../api/services";
 import { CREATE_DIALOG_REQUEST_STATE } from "../../../hooks/use-create-dialog-request";
+import { favoriteRank, useFavorites } from "../../../hooks/use-favorites";
 import SummaryPanel, { MAX_ITEMS } from "./summary-panel";
 import ServiceCard from "./service-card";
 import { savedTime } from "./saved-time";
@@ -19,16 +20,19 @@ export default function ServicesPanel() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: services = [], isLoading } = useServices();
+  const { isFavorite } = useFavorites("services");
 
   const shownServices = useMemo(
     () =>
       [...services]
         .sort(
           (a, b) =>
-            statusRank(a) - statusRank(b) || savedTime(b) - savedTime(a),
+            favoriteRank(a, isFavorite) - favoriteRank(b, isFavorite) ||
+            statusRank(a) - statusRank(b) ||
+            savedTime(b) - savedTime(a),
         )
         .slice(0, MAX_ITEMS),
-    [services],
+    [services, isFavorite],
   );
 
   return (

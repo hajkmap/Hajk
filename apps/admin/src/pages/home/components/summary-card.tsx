@@ -20,6 +20,7 @@ interface SummaryCardProps {
   title: string;
   subtitle?: string;
   chip?: ReactNode;
+  favorite?: ReactNode;
   counts: { label: string; value: number }[];
   lastSavedBy?: string;
   lastSavedDate?: string;
@@ -32,6 +33,7 @@ export default function SummaryCard({
   title,
   subtitle,
   chip,
+  favorite,
   counts,
   lastSavedBy,
   lastSavedDate,
@@ -75,7 +77,14 @@ export default function SummaryCard({
                 </Typography>
               </Box>
             </Stack>
-            {chip}
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{ alignItems: "center", flexShrink: 0 }}
+            >
+              {chip}
+              {favorite}
+            </Stack>
           </Stack>
 
           <Grid container spacing={1}>
