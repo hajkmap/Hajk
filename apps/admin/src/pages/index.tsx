@@ -65,10 +65,6 @@ export default function IndexPage() {
         </Grid>
 
         <Grid component="div" size={12}>
-          <OverviewPanel items={overviewItems} />
-        </Grid>
-
-        <Grid component="div" size={12}>
           <MapsPanel />
         </Grid>
 
@@ -82,6 +78,10 @@ export default function IndexPage() {
 
         <Grid component="div" size={12}>
           <GroupsPanel />
+        </Grid>
+
+        <Grid component="div" size={12}>
+          <OverviewPanel items={overviewItems} />
         </Grid>
       </Grid>
     </Page>
