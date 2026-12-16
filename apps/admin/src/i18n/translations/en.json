@@ -53,6 +53,8 @@
     "common.service": "Service",
     "common.serviceType": "Service",
     "common.settings": "Settings",
+    "common.status.noIssues": "No errors or warnings",
+    "common.status.showAll": "Show all on the home page",
     "common.sidebar.lock": "Lock sidebar",
     "common.sidebar.unlock": "Unlock sidebar",
     "common.swedish": "Swedish",

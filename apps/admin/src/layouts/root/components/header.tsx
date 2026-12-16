@@ -13,6 +13,7 @@ import { useGroupById } from "../../../api/groups/hooks";
 import { useMaps } from "../../../api/maps/hooks";
 import { useTools } from "../../../api/tools/hooks";
 import { getCatalogToolDisplayName } from "../../../pages/maps/map-tools-utils";
+import StatusButton from "./status-button";
 
 export default function Header() {
   const { t } = useTranslation();
@@ -213,6 +214,8 @@ export default function Header() {
           >
             {breadcrumbLinks}
           </Box>
+
+          <StatusButton />
         </Grid>
       </Grid>
     </Paper>

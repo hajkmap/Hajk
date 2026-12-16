@@ -1,65 +1,20 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { Box, Button, Card, Chip, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import {
-  SERVICE_STATUS,
-  useRecheckService,
-  useServices,
-  type Service,
-} from "../../../api/services";
-import { useMaps } from "../../../api/maps/hooks";
-import type { Map as MapRecord } from "../../../api/maps/types";
-import { useGroups, type Group } from "../../../api/groups";
+import { useRecheckService } from "../../../api/services";
+import { useIssues, type Issue } from "../../../hooks/use-issues";
 import IssueRow from "./issue-row";
 import ServiceIssueRow from "./service-issue-row";
 import { errorChipSx, warningChipSx } from "./chip-styles";
 
 const MAX_ISSUES = 5;
 
-type Issue =
-  | { kind: "service"; service: Service }
-  | { kind: "map"; map: MapRecord }
-  | { kind: "group"; group: Group };
-
-function byName(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name, "sv");
-}
-
 export default function IssuesPanel() {
   const { t } = useTranslation();
-  const { data: services = [], isLoading: servicesLoading } = useServices();
-  const { data: maps = [], isLoading: mapsLoading } = useMaps();
-  const { data: groups = [], isLoading: groupsLoading } = useGroups();
+  const { errors, warnings, loading } = useIssues();
   const { recheck, checking } = useRecheckService();
   const [showAll, setShowAll] = useState(false);
-  const loading = servicesLoading || mapsLoading || groupsLoading;
-
-  const errors = useMemo<Issue[]>(
-    () =>
-      services
-        .filter((service) => service.status === SERVICE_STATUS.UNHEALTHY)
-        .sort(byName)
-        .map((service) => ({ kind: "service", service })),
-    [services],
-  );
-
-  const warnings = useMemo<Issue[]>(
-    () => [
-      ...maps
-        .filter((map) => map.toolCount === 0)
-        .sort(byName)
-        .map((map) => ({ kind: "map" as const, map })),
-      ...groups
-        .filter(
-          (group) =>
-            group.layerCount === 0 && (group.nestedGroupCount ?? 0) === 0,
-        )
-        .sort(byName)
-        .map((group) => ({ kind: "group" as const, group })),
-    ],
-    [maps, groups],
-  );
 
   const issues = [...errors, ...warnings];
   const shownIssues = showAll ? issues : issues.slice(0, MAX_ISSUES);

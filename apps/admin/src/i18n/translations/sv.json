@@ -50,6 +50,8 @@
     "common.service": "Tjänst",
     "common.serviceType": "Tjänst",
     "common.settings": "Inställningar",
+    "common.status.noIssues": "Inga fel eller varningar",
+    "common.status.showAll": "Visa alla på startsidan",
     "common.sidebar.lock": "Lås sidopanel",
     "common.sidebar.unlock": "Lås upp sidopanel",
     "common.swedish": "Svenska",
