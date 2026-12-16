@@ -205,6 +205,7 @@
     "home.noMaps": "No maps",
     "home.noTools": "No tools",
     "home.overview": "Overview",
+    "home.toggleOverview": "Show or hide overview",
     "layers.noLayersSelected": "Select at least one layer from the service before saving.",
     "dark": "Dark",
     "light": "Light",
