@@ -92,6 +92,9 @@ const defaultState = {
   infoclickIcon: "",
   rotateMap: "n",
   defaultCqlFilter: "",
+  cqlFilterFieldModes: {},
+  cqlFilterAvailableFields: [],
+  cqlFilterFieldsStatus: "",
   hideExpandArrow: false,
   style: [],
   workspaceList: [],
@@ -1134,6 +1137,16 @@ class WMSLayerForm extends Component {
           infoClickSortType: layer.infoClickSortType ?? "string",
           rotateMap: layer.rotateMap ?? "n",
           defaultCqlFilter: layer.defaultCqlFilter ?? "",
+          cqlFilterFieldModes: {
+            ...Object.fromEntries(
+              (layer.cqlFilterListFields || []).map((f) => [f, "list"]),
+            ),
+            ...Object.fromEntries(
+              (layer.cqlFilterTextFields || []).map((f) => [f, "text"]),
+            ),
+          },
+          cqlFilterAvailableFields: [],
+          cqlFilterFieldsStatus: "",
           hideExpandArrow: layer.hideExpandArrow ?? false,
           minMaxZoomAlertOnToggleOnly:
             layer.minMaxZoomAlertOnToggleOnly ?? false,
@@ -1448,8 +1461,178 @@ class WMSLayerForm extends Component {
     });
   }
 
+  loadCqlFilterFields = () => {
+    const typeName = this.state.addedLayers?.[0];
+    const url = String(this.state.url || "").replace("wms", "wfs");
+    if (!typeName || !url) {
+      this.setState({
+        cqlFilterFieldsStatus: "Välj först en tjänst och minst ett lager.",
+      });
+      return;
+    }
+    this.setState({ cqlFilterFieldsStatus: "Hämtar fält..." });
+    this.props.model.getWFSLayerDescription(url, typeName, (props) => {
+      if (!props) {
+        this.setState({
+          cqlFilterFieldsStatus:
+            "Fälten kunde inte hämtas. Kontrollera att lagret har en WFS-tjänst.",
+        });
+        return;
+      }
+      const fields = props
+        .filter(
+          (p) =>
+            p.name &&
+            !/geometry|gml:/i.test(p.localType || "") &&
+            !/^(geom|the_geom|geometry|wkb_geometry|shape)$/i.test(p.name),
+        )
+        .map((p) => ({ name: p.name, type: p.localType || "" }));
+      this.setState({
+        cqlFilterAvailableFields: fields,
+        cqlFilterFieldsStatus: fields.length ? "" : "Lagret har inga fält.",
+      });
+    });
+  };
+
+  setCqlFilterFieldMode = (field, mode) => {
+    const modes = { ...this.state.cqlFilterFieldModes };
+    if (mode) modes[field] = mode;
+    else delete modes[field];
+    this.setState({ cqlFilterFieldModes: modes });
+  };
+
+  setAllCqlFilterFieldModes = (mode) => {
+    const modes = {};
+    if (mode) {
+      this.state.cqlFilterAvailableFields.forEach((f) => {
+        modes[f.name] = mode;
+      });
+    }
+    this.setState({ cqlFilterFieldModes: modes });
+  };
+
+  renderCqlFilterFields() {
+    const modes = this.state.cqlFilterFieldModes || {};
+    const available = this.state.cqlFilterAvailableFields || [];
+    const availableNames = new Set(available.map((f) => f.name));
+    const rows = [
+      ...available,
+      ...Object.keys(modes)
+        .filter((name) => !availableNames.has(name))
+        .map((name) => ({ name, type: "", missing: available.length > 0 })),
+    ];
+    const selectedCount = Object.keys(modes).length;
+
+    return (
+      <div>
+        <div style={{ marginBottom: 8 }}>
+          <button
+            type="button"
+            className="btn btn-default"
+            onClick={this.loadCqlFilterFields}
+          >
+            Hämta fält från tjänsten
+          </button>
+          {available.length > 0 && (
+            <>
+              &nbsp;
+              <button
+                type="button"
+                className="btn btn-default"
+                onClick={() => this.setAllCqlFilterFieldModes("list")}
+              >
+                Alla som värdelista
+              </button>
+              &nbsp;
+              <button
+                type="button"
+                className="btn btn-default"
+                onClick={() => this.setAllCqlFilterFieldModes("text")}
+              >
+                Alla som fritext
+              </button>
+              &nbsp;
+              <button
+                type="button"
+                className="btn btn-default"
+                onClick={() => this.setAllCqlFilterFieldModes(null)}
+              >
+                Rensa
+              </button>
+            </>
+          )}
+          {this.state.cqlFilterFieldsStatus && (
+            <span style={{ marginLeft: 8 }}>
+              <i>{this.state.cqlFilterFieldsStatus}</i>
+            </span>
+          )}
+        </div>
+        <p>
+          <i>
+            {selectedCount === 0
+              ? "Inga fält är valda, så alla fält visas i filtret och användaren väljer själv mellan lista och fritext."
+              : `${selectedCount} fält visas i filtret. Fält som inte är valda visas inte.`}
+          </i>
+        </p>
+        {rows.length > 0 && (
+          <table
+            className="table table-condensed"
+            style={{
+              display: "block",
+              overflowY: "auto",
+              maxHeight: "400px",
+              maxWidth: "640px",
+            }}
+          >
+            <thead>
+              <tr>
+                <th>Fält</th>
+                <th>Typ</th>
+                <th>Visas i filtret som</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((field) => (
+                <tr key={field.name}>
+                  <td>
+                    {field.name}
+                    {field.missing && (
+                      <i title="Fältet finns inte längre i tjänsten">
+                        {" "}
+                        (saknas i tjänsten)
+                      </i>
+                    )}
+                  </td>
+                  <td>{field.type || "–"}</td>
+                  <td>
+                    <select
+                      value={modes[field.name] || ""}
+                      onChange={(e) =>
+                        this.setCqlFilterFieldMode(field.name, e.target.value)
+                      }
+                    >
+                      <option value="">Visas inte</option>
+                      <option value="list">Värdelista från databasen</option>
+                      <option value="text">Fritext</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
+  }
+
   getLayer() {
     const cql = this.getValue("defaultCqlFilter");
+    const fieldsWithMode = (mode) =>
+      Object.entries(this.state.cqlFilterFieldModes || {})
+        .filter(([, fieldMode]) => fieldMode === mode)
+        .map(([field]) => field);
+    const cqlFilterListFields = fieldsWithMode("list");
+    const cqlFilterTextFields = fieldsWithMode("text");
 
     const o = {
       type: this.state.layerType,
@@ -1511,6 +1694,8 @@ class WMSLayerForm extends Component {
       infoClickSortType: this.getValue("infoClickSortType"),
       rotateMap: this.getValue("rotateMap"),
       ...(cql?.length > 0 && { defaultCqlFilter: cql }),
+      ...(cqlFilterListFields.length > 0 && { cqlFilterListFields }),
+      ...(cqlFilterTextFields.length > 0 && { cqlFilterTextFields }),
       // infoclickIcon: this.getValue("infoclickIcon"),
       hideExpandArrow: this.getValue("hideExpandArrow"),
       // style: this.getValue("style"),
@@ -2336,7 +2521,14 @@ class WMSLayerForm extends Component {
           </select>
         </div>
         <div>
-          <label>CQL-filter:</label>
+          <label>
+            CQL-filter:{" "}
+            <i
+              className="fa fa-question-circle"
+              data-toggle="tooltip"
+              title="Filtret tillämpas alltid på lagret. I lagrets attributfilter visas det gråmarkerat och kan inte ändras eller tas bort av användaren. Användarens egna villkor läggs till med OCH."
+            />
+          </label>
           <input
             className="control-fixed-width"
             ref="input_defaultCqlFilter"
@@ -2346,6 +2538,17 @@ class WMSLayerForm extends Component {
               this.setState({ defaultCqlFilter: e.target.value });
             }}
           />
+        </div>
+        <div>
+          <label>
+            Fält i attributfiltret:{" "}
+            <i
+              className="fa fa-question-circle"
+              data-toggle="tooltip"
+              title="Välj vilka fält som visas i lagrets attributfilter i kartan, och om användaren ska välja värdet från en lista hämtad från databasen eller skriva det fritt. Om inga fält väljs visas alla fält."
+            />
+          </label>
+          {this.renderCqlFilterFields()}
         </div>
         <div className="separator">Metadata</div>
         <div>

@@ -92,10 +92,13 @@ class MapSwitcher extends React.PureComponent {
       // is present, the visibleAtStart value for layers from map config are
       // ignored. We don't want to do that when changing map, so be sure and
       // remove them.)
+      // CQL filters in f are keyed by layer id, so a layer that also exists
+      // in the new map would otherwise open already filtered.
       // TODO: Consider removing more keys, if issues come up. Candidates include
       // "q", "s" and "p".
       hashParams.delete("l");
       hashParams.delete("gl");
+      hashParams.delete("f");
 
       // Set the modified hash to our location bar
       url.hash = "#" + hashParams.toString();

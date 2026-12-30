@@ -231,17 +231,14 @@ var manager = Model.extend({
             : new XMLSerializer().serializeToString(data),
           apa = parser.xml2js(xmlstr);
         try {
-          var props =
-            apa.schema.complexType.complexContent.extension.sequence.element.map(
-              (a) => {
-                return {
-                  name: a._name,
-                  localType: a._type
-                    ? a._type.replace(a.__prefix + ":", "")
-                    : "",
-                };
-              }
-            );
+          var elements =
+            apa.schema.complexType.complexContent.extension.sequence.element;
+          var props = [].concat(elements).map((a) => {
+            return {
+              name: a._name,
+              localType: a._type ? a._type.replace(a.__prefix + ":", "") : "",
+            };
+          });
           if (props) {
             callback(props);
           } else {
@@ -251,6 +248,41 @@ var manager = Model.extend({
           callback(false);
         }
       },
+      error: () => {
+        callback(false);
+      },
+    });
+  },
+
+  getWFSAttributeValues: function (url, layer, attribute, callback) {
+    url = prepareProxyUrl(url, this.get("config").url_proxy);
+    $.ajax(url, {
+      data: {
+        service: "WFS",
+        request: "GetFeature",
+        typename: layer,
+        outputFormat: "application/json",
+        propertyName: attribute,
+      },
+      dataType: "json",
+      success: (data) => {
+        const values = [];
+        (data.features || []).forEach((feature) => {
+          const properties = feature.properties || {};
+          let raw = properties[attribute];
+          if (raw === undefined) {
+            const match = Object.keys(properties).find(
+              (key) =>
+                key.split(":").pop().toLowerCase() === attribute.toLowerCase()
+            );
+            raw = match ? properties[match] : undefined;
+          }
+          const value = raw == null || raw === "" ? "[null]" : String(raw);
+          if (values.indexOf(value) === -1) values.push(value);
+        });
+        callback(values);
+      },
+      error: () => callback([]),
     });
   },
 

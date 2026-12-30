@@ -139,6 +139,9 @@ class WMSLayer {
       "minMaxZoomAlertOnToggleOnly",
       !!config.minMaxZoomAlertOnToggleOnly
     );
+    this.layer.set("defaultCqlFilter", config.defaultCqlFilter || "");
+    this.layer.set("cqlFilterListFields", config.cqlFilterListFields || []);
+    this.layer.set("cqlFilterTextFields", config.cqlFilterTextFields || []);
     this.layer.getSource().set("url", config.url);
     this.type = "wms";
     this.bindHandlers();

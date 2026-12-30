@@ -53,11 +53,24 @@ export function mergeConfigWithValuesFromParams(
   mapConfig.map.center[1] = y;
   mapConfig.map.zoom = z;
 
-  // f contains our CQL Filters
+  // f contains our CQL Filters. URLSearchParams has already decoded the
+  // value once. decodeURIComponent is only a fallback for an older,
+  // still-encoded payload — and it throws URIError when a filter contains %.
   const f = paramsAsPlainObject.f;
   if (f) {
-    // Filters come as a URI encoded JSON object, so we must parse it first
-    appModel.cqlFiltersFromParams = JSON.parse(decodeURIComponent(f));
+    try {
+      appModel.cqlFiltersFromParams = JSON.parse(f);
+    } catch {
+      try {
+        appModel.cqlFiltersFromParams = JSON.parse(decodeURIComponent(f));
+      } catch (error) {
+        console.error(
+          "Couldn't parse the CQL filters parameter. Attempted with this value:",
+          f,
+          error
+        );
+      }
+    }
   }
 
   // If the 'p' param exists, we want to modify which plugins are visible at start
