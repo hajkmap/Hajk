@@ -106,15 +106,19 @@ export function cloneRows(rows) {
   return (rows || []).map(({ id: _id, ...row }) => createRow(row));
 }
 
+// Values picked from the list are kept exactly as the server returned them,
+// including surrounding spaces, so they keep matching the list and the data.
+// Only typed text is split on commas and trimmed.
 export function parseValueList(value) {
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item).trim()).filter(Boolean);
-  }
-  if (value == null || value === "") return [];
-  return String(value)
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const items = Array.isArray(value)
+    ? value.map(String).filter((item) => item.trim() !== "")
+    : value == null || value === ""
+      ? []
+      : String(value)
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+  return [...new Set(items)];
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -264,10 +268,10 @@ export function buildCql(rows, kindByField = {}) {
 
 function parseInList(listText) {
   const values = [];
-  const re = /'([^']*)'|([^,\s]+)/g;
+  const re = /'((?:[^']|'')*)'|([^,\s]+)/g;
   let match;
   while ((match = re.exec(listText || "")) !== null) {
-    if (match[1] != null) values.push(match[1]);
+    if (match[1] != null) values.push(match[1].replace(/''/g, "'"));
     else if (/^null$/i.test(match[2])) values.push(NULL_VALUE);
     else values.push(match[2]);
   }

@@ -243,7 +243,13 @@ export default function CQLFilter({ layer, downloadEnabled = false }) {
         updated.value = updated.operator === "IN" ? [] : "";
       }
       if (key === "operator") {
-        const current = parseValueList(row.value);
+        // A single value may itself contain a comma, so only split a list.
+        const current =
+          row.operator === "IN"
+            ? parseValueList(row.value)
+            : row.value
+              ? [row.value]
+              : [];
         updated.value = val === "IN" ? current : current[0] || "";
       }
       return updated;
